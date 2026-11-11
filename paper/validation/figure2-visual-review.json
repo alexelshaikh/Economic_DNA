@@ -1,0 +1,19 @@
+{
+  "manuscript_sha256": "9b64eef5b64db5716be6258031824b90c2a0bc5caf924dbb3072704f876c4170",
+  "manuscript_pages": 21,
+  "figure2_page": 5,
+  "notebook_cells_changed": [
+    "paper-2026-004",
+    "paper-2026-008",
+    "paper-2026-010",
+    "paper-2026-012"
+  ],
+  "notebook_ids_metadata_order_preserved": true,
+  "all_four_notebooks_valid_and_output_free": true,
+  "shared_model_and_assumptions_unchanged": true,
+  "original_2026_2100_values_exactly_unchanged": true,
+  "data_equality_evidence": ".tmp/figure2-integer-render.log",
+  "displayed_crossing_years": "nearest integer; full precision retained in point positions and numerical exports",
+  "numerical_audit": "paper/validation/figure2-cost-audit.json",
+  "figure_comparison": "paper/validation/figure-comparison.json"
+}

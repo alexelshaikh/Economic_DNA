@@ -1,0 +1,3 @@
+-r requirements.txt
+# Optional: inspect the private reference PDF; not needed to generate figures.
+PyMuPDF==1.26.7

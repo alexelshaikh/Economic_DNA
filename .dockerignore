@@ -1,0 +1,15 @@
+# Allowlist excludes private manuscripts, secrets, notebooks and caches.
+**
+!assumptions.yaml
+!economic_dna/
+!economic_dna/*.py
+!data/
+!data/Sequencing_Cost_Data_Table_May2022.csv
+!data/Synthesis_Cost_Observations.csv
+!website/
+!website/Dockerfile
+!website/requirements.txt
+!website/app.py
+!website/config.toml
+!website/assets/
+!website/assets/*

@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-11",
+  "method": "Author-approved removal of code-cell outputs and execution_count only; exact JSON comparison after excluding those fields, nbformat validation, AST parsing and protected-file SHA-256 checks",
+  "notebooks": [
+    {
+      "notebook": "Figures.ipynb",
+      "cell_count": 30,
+      "code_cell_count": 15,
+      "valid_nbformat": true,
+      "all_code_cells_parse": true,
+      "outputs_empty_and_execution_counts_null": true,
+      "source_ids_metadata_and_structure_unchanged": true,
+      "output_free_notebook_sha256": "23902ee5cf817541157fd9f8b6e008ec18542916e3d9ef698238aa1d5af9e028"
+    },
+    {
+      "notebook": "Figures_Supplementary.ipynb",
+      "cell_count": 38,
+      "code_cell_count": 19,
+      "valid_nbformat": true,
+      "all_code_cells_parse": true,
+      "outputs_empty_and_execution_counts_null": true,
+      "source_ids_metadata_and_structure_unchanged": true,
+      "output_free_notebook_sha256": "81270b1a72adec7ddfcaeb5ca058477b3920a56c802e764d0dfb9c127fb6f2b9"
+    },
+    {
+      "notebook": "Figures_Sensitivity_Paper.ipynb",
+      "cell_count": 31,
+      "code_cell_count": 16,
+      "valid_nbformat": true,
+      "all_code_cells_parse": true,
+      "outputs_empty_and_execution_counts_null": true,
+      "source_ids_metadata_and_structure_unchanged": true,
+      "output_free_notebook_sha256": "fda771765a6f553f6d942f76263dd46781222d6b6f882bb0371f5aff0c39924e"
+    },
+    {
+      "notebook": "Figures_Paper_2026.ipynb",
+      "cell_count": 90,
+      "code_cell_count": 44,
+      "valid_nbformat": true,
+      "all_code_cells_parse": true,
+      "outputs_empty_and_execution_counts_null": true,
+      "source_ids_metadata_and_structure_unchanged": true,
+      "output_free_notebook_sha256": "272b01bfe357b965fa8c17e8f7d1239a459afb4ce4dc35ce90e2d8e26f58758b"
+    }
+  ],
+  "protected_code_parameters_data_and_private_manuscript_unchanged": true
+}

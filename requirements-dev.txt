@@ -1,0 +1,5 @@
+-r requirements.txt
+-r website/requirements.txt
+kaleido==1.4.0
+selenium==4.48.0
+playwright==1.63.0

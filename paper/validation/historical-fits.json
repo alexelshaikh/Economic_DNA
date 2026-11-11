@@ -1,0 +1,44 @@
+{
+  "synthesis": {
+    "method": "unweighted nonlinear least squares on original costs",
+    "observation_unit": "nominal USD/base",
+    "n_observations": 12,
+    "first_year": 1995.0,
+    "last_year": 2017.0,
+    "reference_year": 2000,
+    "amplitude": 0.31696444722179834,
+    "lambda_per_year": 0.16907831183634944,
+    "annual_reduction_fraction": 0.15555722906749253,
+    "logical_mb_multiplier": 4000000.0,
+    "cost_2026_usd_per_logical_mb": 15627.745107759172,
+    "r_squared_original": 0.984952615299616,
+    "rmse_original": 0.02367519968425408,
+    "r_squared_log": 0.6036495449693142,
+    "rmse_log": 0.4967081640388616,
+    "rmse_usd_per_logical_mb": 94700.79873701633
+  },
+  "sequencing": {
+    "method": "unweighted OLS of natural-log costs; fractional calendar years",
+    "observation_unit": "nominal USD/million sequenced bases",
+    "n_observations": 78,
+    "first_year": 2001.7446954140999,
+    "last_year": 2022.4106776180697,
+    "reference_year": 2011.5,
+    "amplitude": 1.7793160835779038,
+    "lambda_per_year": 0.766731963346881,
+    "annual_reduction_fraction": 0.5354713128105433,
+    "logical_mb_multiplier": 4.0,
+    "cost_2026_usd_per_logical_mb": 0.00010568051340555252,
+    "r_squared_original": 0.639972995926741,
+    "rmse_original": 562.0098493791976,
+    "r_squared_log": 0.8737847842052191,
+    "rmse_log": 1.6942771093337685,
+    "rmse_usd_per_logical_mb": 2248.0393975167904
+  },
+  "input_sha256": {
+    "Synthesis_Cost_Observations.csv": "fcc2a9a19f1b01975c4a7789d57bc7b4b5c689eaf5908b96e603fd1604262a2b",
+    "Sequencing_Cost_Data_Table_May2022.csv": "69a998b33ca098fd5309f138e58aada4a00edf5759bdb1b641a9a072458fa73a"
+  },
+  "sequencing_date_convention": "calendar year + (day of year - 1) / 365.25",
+  "synthesis_exclusion": "2023, USD 0.09/base: author-confirmed invalid observation, excluded on 2026-11-11"
+}

@@ -1,0 +1,16 @@
+[Unit]
+Description=Economic DNA Streamlit website
+After=network.target
+
+[Service]
+User=economic-dna
+Group=economic-dna
+WorkingDirectory=/srv/economic-dna/current
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/etc/economic-dna.env
+ExecStart=/srv/economic-dna/current/.venv/bin/python -m streamlit run website/app.py --server.address=127.0.0.1 --server.port=8501
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

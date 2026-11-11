@@ -1,0 +1,695 @@
+{
+  "comparison": "old and corrected DNA fits, both with implemented 2026 cloud tariffs and decimal MB conversion",
+  "before": {
+    "scenario": {
+      "archive_size_tb": 1.0,
+      "average_asset_size_mb": 1000.0,
+      "annual_retrieval_percent": 1.0,
+      "start_year": 2026,
+      "horizon_years": 100,
+      "discount_rate_percent": 0.0,
+      "dna_cost_base_year": 2026,
+      "dna_synthesis_cost_per_mb": 16573.838543736347,
+      "dna_sequencing_cost_per_mb": 0.13475734873958314,
+      "synthesis_decline_percent": 15.388500439308844,
+      "sequencing_decline_percent": 38.06594524587609,
+      "amazon_price_base_year": 2026,
+      "amazon_put_usd_per_request": 5e-05,
+      "amazon_bulk_restore_usd_per_request": 2.5e-05,
+      "amazon_bulk_retrieval_usd_per_mb": 2.3283064365386963e-06,
+      "amazon_storage_usd_per_mb_month": 9.220093488693237e-07,
+      "amazon_decline_percent": 10.0,
+      "azure_price_base_year": 2026,
+      "azure_write_usd_per_request": 1e-05,
+      "azure_read_usd_per_request": 0.0005,
+      "azure_retrieval_usd_per_mb": 1.862645149230957e-05,
+      "azure_storage_usd_per_mb_month": 1.862645149230957e-06,
+      "azure_decline_percent": 10.0,
+      "tape_price_base_year": 2026,
+      "tape_media_usd_per_tb": 5.785555555555556,
+      "tape_hardware_usd_per_tb": 6.86,
+      "tape_energy_usd_per_tb_year": 0.05,
+      "tape_media_decline_percent": 20.0,
+      "tape_hardware_decline_percent": 10.0,
+      "tape_energy_decline_percent": 15.0,
+      "dna_durability_years": 1000,
+      "tape_durability_years": 30,
+      "custom_storage_name": "Custom storage",
+      "custom_cost_base_year": 2026,
+      "custom_write_cost_per_tb": 0.0,
+      "custom_write_cost_per_asset": 0.0,
+      "custom_storage_cost_per_tb_year": 0.0,
+      "custom_retrieval_cost_per_tb": 0.0,
+      "custom_retrieval_cost_per_asset": 0.0,
+      "custom_decline_percent": 0.0,
+      "custom_replacement_years": 0,
+      "technologies": [
+        "DNA",
+        "Amazon Deep Archive",
+        "Azure Blob Archive",
+        "Tape On-premise"
+      ]
+    },
+    "totals": {
+      "2026": [
+        {
+          "technology_key": "DNA",
+          "technology": "DNA",
+          "write_cost_usd": 16573838543.736347,
+          "read_cost_usd": 3540.1025212734526,
+          "maintenance_cost_usd": 0.0,
+          "total_cost_usd": 16573842083.83887,
+          "present_value_usd": 16573842083.83887,
+          "total_cost_per_tb_usd": 16573842083.83887,
+          "present_value_per_tb_usd": 16573842083.83887
+        },
+        {
+          "technology_key": "Amazon Deep Archive",
+          "technology": "Amazon Deep Archive",
+          "write_cost_usd": 0.05,
+          "read_cost_usd": 0.2353243929427731,
+          "maintenance_cost_usd": 110.63818308134766,
+          "total_cost_usd": 110.92350747429043,
+          "present_value_usd": 110.92350747429043,
+          "total_cost_per_tb_usd": 110.92350747429043,
+          "present_value_per_tb_usd": 110.92350747429043
+        },
+        {
+          "technology_key": "Azure Blob Archive",
+          "technology": "Azure Blob Archive",
+          "write_cost_usd": 0.01,
+          "read_cost_usd": 1.9125943467002184,
+          "maintenance_cost_usd": 223.51148097241952,
+          "total_cost_usd": 225.43407531911976,
+          "present_value_usd": 225.43407531911976,
+          "total_cost_per_tb_usd": 225.43407531911976,
+          "present_value_per_tb_usd": 225.43407531911976
+        },
+        {
+          "technology_key": "Tape On-premise",
+          "technology": "Tape On-premise",
+          "write_cost_usd": 5.792726603741373,
+          "read_cost_usd": 0.0,
+          "maintenance_cost_usd": 2.619939233775632,
+          "total_cost_usd": 8.412665837517006,
+          "present_value_usd": 8.412665837517006,
+          "total_cost_per_tb_usd": 8.412665837517006,
+          "present_value_per_tb_usd": 8.412665837517006
+        }
+      ],
+      "2050": [
+        {
+          "technology_key": "DNA",
+          "technology": "DNA",
+          "write_cost_usd": 300419772.95852894,
+          "read_cost_usd": 0.03591899432837215,
+          "maintenance_cost_usd": 0.0,
+          "total_cost_usd": 300419772.9944479,
+          "present_value_usd": 300419772.9944479,
+          "total_cost_per_tb_usd": 300419772.9944479,
+          "present_value_per_tb_usd": 300419772.9944479
+        },
+        {
+          "technology_key": "Amazon Deep Archive",
+          "technology": "Amazon Deep Archive",
+          "write_cost_usd": 0.003988322153843628,
+          "read_cost_usd": 0.0187709897942693,
+          "maintenance_cost_usd": 8.825214332886922,
+          "total_cost_usd": 8.847973644835035,
+          "present_value_usd": 8.847973644835035,
+          "total_cost_per_tb_usd": 8.847973644835035,
+          "present_value_per_tb_usd": 8.847973644835035
+        },
+        {
+          "technology_key": "Azure Blob Archive",
+          "technology": "Azure Blob Archive",
+          "write_cost_usd": 0.0007976644307687256,
+          "read_cost_usd": 0.15256084808521123,
+          "maintenance_cost_usd": 17.828715824013987,
+          "total_cost_usd": 17.982074336529966,
+          "present_value_usd": 17.982074336529966,
+          "total_cost_per_tb_usd": 17.982074336529966,
+          "present_value_per_tb_usd": 17.982074336529966
+        },
+        {
+          "technology_key": "Tape On-premise",
+          "technology": "Tape On-premise",
+          "write_cost_usd": 0.02735537795793561,
+          "read_cost_usd": 0.0,
+          "maintenance_cost_usd": 0.18913866029053883,
+          "total_cost_usd": 0.21649403824847444,
+          "present_value_usd": 0.21649403824847444,
+          "total_cost_per_tb_usd": 0.21649403824847444,
+          "present_value_per_tb_usd": 0.21649403824847444
+        }
+      ],
+      "2100": [
+        {
+          "technology_key": "DNA",
+          "technology": "DNA",
+          "write_cost_usd": 70663.98370220339,
+          "read_cost_usd": 1.4184036973067623e-12,
+          "maintenance_cost_usd": 0.0,
+          "total_cost_usd": 70663.98370220339,
+          "present_value_usd": 70663.98370220339,
+          "total_cost_per_tb_usd": 70663.98370220339,
+          "present_value_per_tb_usd": 70663.98370220339
+        },
+        {
+          "technology_key": "Amazon Deep Archive",
+          "technology": "Amazon Deep Archive",
+          "write_cost_usd": 2.055491583528487e-05,
+          "read_cost_usd": 9.674146181856413e-05,
+          "maintenance_cost_usd": 0.04548317082811879,
+          "total_cost_usd": 0.04560046720577264,
+          "present_value_usd": 0.04560046720577264,
+          "total_cost_per_tb_usd": 0.04560046720577264,
+          "present_value_per_tb_usd": 0.04560046720577264
+        },
+        {
+          "technology_key": "Azure Blob Archive",
+          "technology": "Azure Blob Archive",
+          "write_cost_usd": 4.1109831670569745e-06,
+          "read_cost_usd": 0.0007862643164692928,
+          "maintenance_cost_usd": 0.09188519359215917,
+          "total_cost_usd": 0.09267556889179553,
+          "present_value_usd": 0.09267556889179553,
+          "total_cost_per_tb_usd": 0.09267556889179553,
+          "present_value_per_tb_usd": 0.09267556889179553
+        },
+        {
+          "technology_key": "Tape On-premise",
+          "technology": "Tape On-premise",
+          "write_cost_usd": 3.9042900073563176e-07,
+          "read_cost_usd": 0.0,
+          "maintenance_cost_usd": 0.0009420145560803173,
+          "total_cost_usd": 0.000942404985081053,
+          "present_value_usd": 0.000942404985081053,
+          "total_cost_per_tb_usd": 0.000942404985081053,
+          "present_value_per_tb_usd": 0.000942404985081053
+        }
+      ]
+    },
+    "break_even_synthesis": {
+      "2026": [
+        {
+          "technology": "Amazon Deep Archive",
+          "reduction_factor": null,
+          "price_at_2026_anchor_usd_per_mb": null,
+          "price_at_deployment_usd_per_mb": null
+        },
+        {
+          "technology": "Azure Blob Archive",
+          "reduction_factor": null,
+          "price_at_2026_anchor_usd_per_mb": null,
+          "price_at_deployment_usd_per_mb": null
+        },
+        {
+          "technology": "Tape On-premise",
+          "reduction_factor": null,
+          "price_at_2026_anchor_usd_per_mb": null,
+          "price_at_deployment_usd_per_mb": null
+        }
+      ],
+      "2050": [
+        {
+          "technology": "Amazon Deep Archive",
+          "reduction_factor": 34091909.874986514,
+          "price_at_2026_anchor_usd_per_mb": 0.00048615165898630675,
+          "price_at_deployment_usd_per_mb": 8.812054650506664e-06
+        },
+        {
+          "technology": "Azure Blob Archive",
+          "reduction_factor": 16740063.10711418,
+          "price_at_2026_anchor_usd_per_mb": 0.0009900702546750142,
+          "price_at_deployment_usd_per_mb": 1.7946155342201593e-05
+        },
+        {
+          "technology": "Tape On-premise",
+          "reduction_factor": 1663683787.2870932,
+          "price_at_2026_anchor_usd_per_mb": 9.962132630241402e-06,
+          "price_at_deployment_usd_per_mb": 1.8057504392010228e-07
+        }
+      ],
+      "2100": [
+        {
+          "technology": "Amazon Deep Archive",
+          "reduction_factor": 1549632.888310757,
+          "price_at_2026_anchor_usd_per_mb": 0.010695332209813488,
+          "price_at_deployment_usd_per_mb": 4.5600467204354234e-08
+        },
+        {
+          "technology": "Azure Blob Archive",
+          "reduction_factor": 762487.7251715552,
+          "price_at_2026_anchor_usd_per_mb": 0.021736531614338226,
+          "price_at_deployment_usd_per_mb": 9.267556889037712e-08
+        },
+        {
+          "technology": "Tape On-premise",
+          "reduction_factor": 74982608.2493414,
+          "price_at_2026_anchor_usd_per_mb": 0.00022103576990310846,
+          "price_at_deployment_usd_per_mb": 9.42404983662649e-10
+        }
+      ]
+    },
+    "unit_costs": {
+      "2026": {
+        "synthesis": 16573.838543736347,
+        "sequencing": 0.13475734873958314
+      },
+      "2050": {
+        "synthesis": 300.41977295852894,
+        "sequencing": 1.367290471390748e-06
+      },
+      "2100": {
+        "synthesis": 0.07066398370220339,
+        "sequencing": 5.3992877478227405e-17
+      }
+    },
+    "unit_price_crossings": {
+      "synthesis_vs_upload": [
+        {
+          "annual_decline_percent": 15.388500439308844,
+          "algebraic_equal_cost_year": 2455.657355482977,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 38.06594524587609,
+          "algebraic_equal_cost_year": 2096.976775756063,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 60,
+          "algebraic_equal_cost_year": 2058.7115984099237,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 70,
+          "algebraic_equal_cost_year": 2050.145755372444,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 80,
+          "algebraic_equal_cost_year": 2043.636608081603,
+          "already_cheaper_at_anchor": false
+        }
+      ],
+      "sequencing_vs_read": [
+        {
+          "annual_decline_percent": 38.06594524587609,
+          "algebraic_equal_cost_year": 2055.3129576852953,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 60,
+          "algebraic_equal_cost_year": 2039.50968242491,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 70,
+          "algebraic_equal_cost_year": 2035.9720436434657,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 80,
+          "algebraic_equal_cost_year": 2033.2838071453816,
+          "already_cheaper_at_anchor": false
+        }
+      ],
+      "sequencing_vs_read_and_storage": [
+        {
+          "annual_decline_percent": 38.06594524587609,
+          "algebraic_equal_cost_year": 2038.8437844823538,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 60,
+          "algebraic_equal_cost_year": 2031.9194111816846,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 70,
+          "algebraic_equal_cost_year": 2030.3693570870726,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 80,
+          "algebraic_equal_cost_year": 2029.1914776458482,
+          "already_cheaper_at_anchor": false
+        }
+      ]
+    },
+    "synthesis_decline_parity_2050_percent": 58.92581830423038,
+    "first_integer_lifecycle_parity_year": {
+      "Amazon Deep Archive": 2331,
+      "Azure Blob Archive": 2320,
+      "Tape On-premise": null
+    }
+  },
+  "after": {
+    "scenario": {
+      "archive_size_tb": 1.0,
+      "average_asset_size_mb": 1000.0,
+      "annual_retrieval_percent": 1.0,
+      "start_year": 2026,
+      "horizon_years": 100,
+      "discount_rate_percent": 0.0,
+      "dna_cost_base_year": 2026,
+      "dna_synthesis_cost_per_mb": 15627.745107759172,
+      "dna_sequencing_cost_per_mb": 0.00010568051340555252,
+      "synthesis_decline_percent": 15.555722906749253,
+      "sequencing_decline_percent": 53.54713128105433,
+      "amazon_price_base_year": 2026,
+      "amazon_put_usd_per_request": 5e-05,
+      "amazon_bulk_restore_usd_per_request": 2.5e-05,
+      "amazon_bulk_retrieval_usd_per_mb": 2.3283064365386963e-06,
+      "amazon_storage_usd_per_mb_month": 9.220093488693237e-07,
+      "amazon_decline_percent": 10.0,
+      "azure_price_base_year": 2026,
+      "azure_write_usd_per_request": 1e-05,
+      "azure_read_usd_per_request": 0.0005,
+      "azure_retrieval_usd_per_mb": 1.862645149230957e-05,
+      "azure_storage_usd_per_mb_month": 1.862645149230957e-06,
+      "azure_decline_percent": 10.0,
+      "tape_price_base_year": 2026,
+      "tape_media_usd_per_tb": 5.785555555555556,
+      "tape_hardware_usd_per_tb": 6.86,
+      "tape_energy_usd_per_tb_year": 0.05,
+      "tape_media_decline_percent": 20.0,
+      "tape_hardware_decline_percent": 10.0,
+      "tape_energy_decline_percent": 15.0,
+      "dna_durability_years": 1000,
+      "tape_durability_years": 30,
+      "custom_storage_name": "Custom storage",
+      "custom_cost_base_year": 2026,
+      "custom_write_cost_per_tb": 0.0,
+      "custom_write_cost_per_asset": 0.0,
+      "custom_storage_cost_per_tb_year": 0.0,
+      "custom_retrieval_cost_per_tb": 0.0,
+      "custom_retrieval_cost_per_asset": 0.0,
+      "custom_decline_percent": 0.0,
+      "custom_replacement_years": 0,
+      "technologies": [
+        "DNA",
+        "Amazon Deep Archive",
+        "Azure Blob Archive",
+        "Tape On-premise"
+      ]
+    },
+    "totals": {
+      "2026": [
+        {
+          "technology_key": "DNA",
+          "technology": "DNA",
+          "write_cost_usd": 15627745107.759172,
+          "read_cost_usd": 1.9735980411511542,
+          "maintenance_cost_usd": 0.0,
+          "total_cost_usd": 15627745109.73277,
+          "present_value_usd": 15627745109.73277,
+          "total_cost_per_tb_usd": 15627745109.73277,
+          "present_value_per_tb_usd": 15627745109.73277
+        },
+        {
+          "technology_key": "Amazon Deep Archive",
+          "technology": "Amazon Deep Archive",
+          "write_cost_usd": 0.05,
+          "read_cost_usd": 0.2353243929427731,
+          "maintenance_cost_usd": 110.63818308134766,
+          "total_cost_usd": 110.92350747429043,
+          "present_value_usd": 110.92350747429043,
+          "total_cost_per_tb_usd": 110.92350747429043,
+          "present_value_per_tb_usd": 110.92350747429043
+        },
+        {
+          "technology_key": "Azure Blob Archive",
+          "technology": "Azure Blob Archive",
+          "write_cost_usd": 0.01,
+          "read_cost_usd": 1.9125943467002184,
+          "maintenance_cost_usd": 223.51148097241952,
+          "total_cost_usd": 225.43407531911976,
+          "present_value_usd": 225.43407531911976,
+          "total_cost_per_tb_usd": 225.43407531911976,
+          "present_value_per_tb_usd": 225.43407531911976
+        },
+        {
+          "technology_key": "Tape On-premise",
+          "technology": "Tape On-premise",
+          "write_cost_usd": 5.792726603741373,
+          "read_cost_usd": 0.0,
+          "maintenance_cost_usd": 2.619939233775632,
+          "total_cost_usd": 8.412665837517006,
+          "present_value_usd": 8.412665837517006,
+          "total_cost_per_tb_usd": 8.412665837517006,
+          "present_value_per_tb_usd": 8.412665837517006
+        }
+      ],
+      "2050": [
+        {
+          "technology_key": "DNA",
+          "technology": "DNA",
+          "write_cost_usd": 270135493.79578936,
+          "read_cost_usd": 2.0116834670756104e-08,
+          "maintenance_cost_usd": 0.0,
+          "total_cost_usd": 270135493.79578936,
+          "present_value_usd": 270135493.79578936,
+          "total_cost_per_tb_usd": 270135493.79578936,
+          "present_value_per_tb_usd": 270135493.79578936
+        },
+        {
+          "technology_key": "Amazon Deep Archive",
+          "technology": "Amazon Deep Archive",
+          "write_cost_usd": 0.003988322153843628,
+          "read_cost_usd": 0.0187709897942693,
+          "maintenance_cost_usd": 8.825214332886922,
+          "total_cost_usd": 8.847973644835035,
+          "present_value_usd": 8.847973644835035,
+          "total_cost_per_tb_usd": 8.847973644835035,
+          "present_value_per_tb_usd": 8.847973644835035
+        },
+        {
+          "technology_key": "Azure Blob Archive",
+          "technology": "Azure Blob Archive",
+          "write_cost_usd": 0.0007976644307687256,
+          "read_cost_usd": 0.15256084808521123,
+          "maintenance_cost_usd": 17.828715824013987,
+          "total_cost_usd": 17.982074336529966,
+          "present_value_usd": 17.982074336529966,
+          "total_cost_per_tb_usd": 17.982074336529966,
+          "present_value_per_tb_usd": 17.982074336529966
+        },
+        {
+          "technology_key": "Tape On-premise",
+          "technology": "Tape On-premise",
+          "write_cost_usd": 0.02735537795793561,
+          "read_cost_usd": 0.0,
+          "maintenance_cost_usd": 0.18913866029053883,
+          "total_cost_usd": 0.21649403824847444,
+          "present_value_usd": 0.21649403824847444,
+          "total_cost_per_tb_usd": 0.21649403824847444,
+          "present_value_per_tb_usd": 0.21649403824847444
+        }
+      ],
+      "2100": [
+        {
+          "technology_key": "DNA",
+          "technology": "DNA",
+          "write_cost_usd": 57556.285608612394,
+          "read_cost_usd": 4.5101045311686e-25,
+          "maintenance_cost_usd": 0.0,
+          "total_cost_usd": 57556.285608612394,
+          "present_value_usd": 57556.285608612394,
+          "total_cost_per_tb_usd": 57556.285608612394,
+          "present_value_per_tb_usd": 57556.285608612394
+        },
+        {
+          "technology_key": "Amazon Deep Archive",
+          "technology": "Amazon Deep Archive",
+          "write_cost_usd": 2.055491583528487e-05,
+          "read_cost_usd": 9.674146181856413e-05,
+          "maintenance_cost_usd": 0.04548317082811879,
+          "total_cost_usd": 0.04560046720577264,
+          "present_value_usd": 0.04560046720577264,
+          "total_cost_per_tb_usd": 0.04560046720577264,
+          "present_value_per_tb_usd": 0.04560046720577264
+        },
+        {
+          "technology_key": "Azure Blob Archive",
+          "technology": "Azure Blob Archive",
+          "write_cost_usd": 4.1109831670569745e-06,
+          "read_cost_usd": 0.0007862643164692928,
+          "maintenance_cost_usd": 0.09188519359215917,
+          "total_cost_usd": 0.09267556889179553,
+          "present_value_usd": 0.09267556889179553,
+          "total_cost_per_tb_usd": 0.09267556889179553,
+          "present_value_per_tb_usd": 0.09267556889179553
+        },
+        {
+          "technology_key": "Tape On-premise",
+          "technology": "Tape On-premise",
+          "write_cost_usd": 3.9042900073563176e-07,
+          "read_cost_usd": 0.0,
+          "maintenance_cost_usd": 0.0009420145560803173,
+          "total_cost_usd": 0.000942404985081053,
+          "present_value_usd": 0.000942404985081053,
+          "total_cost_per_tb_usd": 0.000942404985081053,
+          "present_value_per_tb_usd": 0.000942404985081053
+        }
+      ]
+    },
+    "break_even_synthesis": {
+      "2026": [
+        {
+          "technology": "Amazon Deep Archive",
+          "reduction_factor": 143439725.54974592,
+          "price_at_2026_anchor_usd_per_mb": 0.00010894990943313929,
+          "price_at_deployment_usd_per_mb": 0.00010894990943313929
+        },
+        {
+          "technology": "Azure Blob Archive",
+          "reduction_factor": 69935163.91858141,
+          "price_at_2026_anchor_usd_per_mb": 0.00022346047727796862,
+          "price_at_deployment_usd_per_mb": 0.00022346047727796862
+        },
+        {
+          "technology": "Tape On-premise",
+          "reduction_factor": 2427019811.249592,
+          "price_at_2026_anchor_usd_per_mb": 6.439067796365851e-06,
+          "price_at_deployment_usd_per_mb": 6.439067796365851e-06
+        }
+      ],
+      "2050": [
+        {
+          "technology": "Amazon Deep Archive",
+          "reduction_factor": 30530775.209492438,
+          "price_at_2026_anchor_usd_per_mb": 0.000511868598177628,
+          "price_at_deployment_usd_per_mb": 8.8479736247182e-06
+        },
+        {
+          "technology": "Azure Blob Archive",
+          "reduction_factor": 15022487.897807391,
+          "price_at_2026_anchor_usd_per_mb": 0.001040290078052925,
+          "price_at_deployment_usd_per_mb": 1.798207431641313e-05
+        },
+        {
+          "technology": "Tape On-premise",
+          "reduction_factor": 1247773477.1938722,
+          "price_at_2026_anchor_usd_per_mb": 1.2524504962955723e-05,
+          "price_at_deployment_usd_per_mb": 2.1649401813163976e-07
+        }
+      ],
+      "2100": [
+        {
+          "technology": "Amazon Deep Archive",
+          "reduction_factor": 1262186.3137693084,
+          "price_at_2026_anchor_usd_per_mb": 0.012381488324880917,
+          "price_at_deployment_usd_per_mb": 4.560046720577264e-08
+        },
+        {
+          "technology": "Azure Blob Archive",
+          "reduction_factor": 621051.3331276438,
+          "price_at_2026_anchor_usd_per_mb": 0.02516337100358051,
+          "price_at_deployment_usd_per_mb": 9.267556889179551e-08
+        },
+        {
+          "technology": "Tape On-premise",
+          "reduction_factor": 61073833.98832742,
+          "price_at_2026_anchor_usd_per_mb": 0.00025588282390697766,
+          "price_at_deployment_usd_per_mb": 9.424049850810529e-10
+        }
+      ]
+    },
+    "unit_costs": {
+      "2026": {
+        "synthesis": 15627.745107759172,
+        "sequencing": 0.00010568051340555252
+      },
+      "2050": {
+        "synthesis": 270.1354937957894,
+        "sequencing": 1.0771987870742425e-12
+      },
+      "2100": {
+        "synthesis": 0.057556285608612395,
+        "sequencing": 2.41503159421763e-29
+      }
+    },
+    "unit_price_crossings": {
+      "synthesis_vs_upload": [
+        {
+          "annual_decline_percent": 15.555722906749253,
+          "algebraic_equal_cost_year": 2441.3948749801507,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 53.54713128105433,
+          "algebraic_equal_cost_year": 2066.019940488922,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 60,
+          "algebraic_equal_cost_year": 2058.6391167184324,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 70,
+          "algebraic_equal_cost_year": 2050.0922537009637,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 80,
+          "algebraic_equal_cost_year": 2043.5975292457142,
+          "already_cheaper_at_anchor": false
+        }
+      ],
+      "sequencing_vs_read": [
+        {
+          "annual_decline_percent": 53.54713128105433,
+          "algebraic_equal_cost_year": 2031.7525906176809,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 60,
+          "algebraic_equal_cost_year": 2030.6916480711864,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 70,
+          "algebraic_equal_cost_year": 2029.4630954195775,
+          "already_cheaper_at_anchor": false
+        },
+        {
+          "annual_decline_percent": 80,
+          "algebraic_equal_cost_year": 2028.5295235424271,
+          "already_cheaper_at_anchor": false
+        }
+      ],
+      "sequencing_vs_read_and_storage": [
+        {
+          "annual_decline_percent": 53.54713128105433,
+          "algebraic_equal_cost_year": 2022.4458987096516,
+          "already_cheaper_at_anchor": true
+        },
+        {
+          "annual_decline_percent": 60,
+          "algebraic_equal_cost_year": 2023.101376827961,
+          "already_cheaper_at_anchor": true
+        },
+        {
+          "annual_decline_percent": 70,
+          "algebraic_equal_cost_year": 2023.8604088631841,
+          "already_cheaper_at_anchor": true
+        },
+        {
+          "annual_decline_percent": 80,
+          "algebraic_equal_cost_year": 2024.4371940428935,
+          "already_cheaper_at_anchor": true
+        }
+      ]
+    },
+    "synthesis_decline_parity_2050_percent": 58.8181221746967,
+    "first_integer_lifecycle_parity_year": {
+      "Amazon Deep Archive": 2321,
+      "Azure Blob Archive": 2310,
+      "Tape On-premise": null
+    }
+  }
+}

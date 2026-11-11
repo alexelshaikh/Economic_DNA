@@ -1,0 +1,2 @@
+# Scientific reproduction; does not install Streamlit.
+-r paper/requirements.txt

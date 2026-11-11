@@ -1,0 +1,138 @@
+{
+  "selected_fit": {
+    "method": "unweighted OLS of natural-log costs; fractional calendar years",
+    "observation_unit": "nominal USD/million sequenced bases",
+    "n_observations": 78,
+    "first_year": 2001.7446954140999,
+    "last_year": 2022.4106776180697,
+    "reference_year": 2011.5,
+    "amplitude": 1.7793160835779038,
+    "lambda_per_year": 0.766731963346881,
+    "annual_reduction_fraction": 0.5354713128105433,
+    "logical_mb_multiplier": 4.0,
+    "cost_2026_usd_per_logical_mb": 0.00010568051340555252,
+    "r_squared_original": 0.639972995926741,
+    "rmse_original": 562.0098493791976,
+    "r_squared_log": 0.8737847842052191,
+    "rmse_log": 1.6942771093337685,
+    "rmse_usd_per_logical_mb": 2248.0393975167904
+  },
+  "n_observations": 78,
+  "dates": [
+    "2001-09-30",
+    "2022-05-31"
+  ],
+  "missing_values": 0,
+  "all_costs_positive": true,
+  "official_xls_all_columns_match": true,
+  "official_xls_sha256": "b65205dd4df72f9032b1ca3cd94cc329d8d1f5ee5eb9994a2a51d4e9aa6a5fbd",
+  "date_and_method_variants": [
+    {
+      "time_convention": "fractional_calendar_year",
+      "log_ols_lambda": 0.7667319633468815,
+      "log_ols_amplitude_2011_5": 1.7793160835779043,
+      "original_scale_nls_lambda": 0.4871689948678848,
+      "original_scale_nls_amplitude_2011_5": 45.78404426716342
+    },
+    {
+      "time_convention": "integer_calendar_year",
+      "log_ols_lambda": 0.7683896545966582,
+      "log_ols_amplitude_2011_5": 1.2289776813136057,
+      "original_scale_nls_lambda": 0.4549206404600338,
+      "original_scale_nls_amplitude_2011_5": 46.76172550313537
+    },
+    {
+      "time_convention": "month_fraction",
+      "log_ols_lambda": 0.7662891056639275,
+      "log_ols_amplitude_2011_5": 1.67693977265396,
+      "original_scale_nls_lambda": 0.4874376895275851,
+      "original_scale_nls_amplitude_2011_5": 43.968697612142385
+    },
+    {
+      "time_convention": "elapsed_days_365_25",
+      "log_ols_lambda": 0.7667265267741152,
+      "log_ols_amplitude_2011_5": 1.7779539364473795,
+      "original_scale_nls_lambda": 0.48732922851718113,
+      "original_scale_nls_amplitude_2011_5": 45.70522312812668
+    }
+  ],
+  "window_sensitivity": [
+    {
+      "start_inclusive": 2001,
+      "end_exclusive": 2008,
+      "n": 21,
+      "lambda": 0.41496461565332615,
+      "annual_decline_percent": 33.96363531722069,
+      "amplitude_2011_5": 78.94067647548543
+    },
+    {
+      "start_inclusive": 2008,
+      "end_exclusive": 2023,
+      "n": 57,
+      "lambda": 0.466521548697922,
+      "annual_decline_percent": 37.281990622934266,
+      "amplitude_2011_5": 0.3258972580038741
+    },
+    {
+      "start_inclusive": 2010,
+      "end_exclusive": 2023,
+      "n": 49,
+      "lambda": 0.3299255467323676,
+      "annual_decline_percent": 28.102273835429088,
+      "amplitude_2011_5": 0.13425254527459948
+    },
+    {
+      "start_inclusive": 2015,
+      "end_exclusive": 2023,
+      "n": 29,
+      "lambda": 0.21777973189954766,
+      "annual_decline_percent": 19.56974156411531,
+      "amplitude_2011_5": 0.055937243858955314
+    },
+    {
+      "start_inclusive": 2001,
+      "end_exclusive": 2015,
+      "n": 49,
+      "lambda": 1.1439761793014938,
+      "annual_decline_percent": 68.14501111362952,
+      "amplitude_2011_5": 0.4508001091378469
+    },
+    {
+      "start_inclusive": 2001,
+      "end_exclusive": 2020,
+      "n": 68,
+      "lambda": 0.8778858358941175,
+      "annual_decline_percent": 58.43392415457145,
+      "amplitude_2011_5": 1.3057269030637189
+    },
+    {
+      "start_inclusive": 2001,
+      "end_exclusive": 2023,
+      "n": 78,
+      "lambda": 0.7667319633468815,
+      "annual_decline_percent": 53.54713128105435,
+      "amplitude_2011_5": 1.7793160835779043
+    }
+  ],
+  "contiguous_windows_checked": 2701,
+  "closest_window_to_old_lambda": {
+    "start_date": "2009-01-31",
+    "end_date": "2018-08-31",
+    "n": 38,
+    "lambda": 0.4790118345181238,
+    "amplitude_2011_5": 0.21379743301037463
+  },
+  "windows_reproducing_rounded_old_constants": [],
+  "genome_column_log_lambda": 0.6709578972740419,
+  "old_curve_diagnostics": {
+    "r_squared_original": 0.8900224816765583,
+    "rmse_original": 310.6192353232849,
+    "r_squared_log": 0.2794621500225959,
+    "rmse_log": 4.048153629922951
+  },
+  "old_lambda_annual_decline_percent": 38.06594524587609,
+  "log10_slope_converted_to_natural_log": 0.7667319633468938,
+  "initial_commit_data_values_match": true,
+  "initial_commit_has_elapsed_day_log_ols": true,
+  "conclusion": "Old hard-coded economic-model constants are not the output of the documented notebook log regression. Their exact upstream derivation is not recorded; method/date/window comparisons do not establish it."
+}

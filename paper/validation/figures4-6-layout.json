@@ -1,0 +1,52 @@
+{
+  "scope": "Presentation only: Figure 4 titles and caption note; Figure 6c annotation placement",
+  "exact_table_equality_before_after": {
+    "M1_dna_cost_sensitivity": {
+      "sensitivity": 24
+    },
+    "S2_retrieval_vs_synthesis_threshold": {
+      "thresholds": 927
+    },
+    "S10_sequencing_parity_by_synthesis": {
+      "parity_boundary": 1605
+    }
+  },
+  "scenario_inputs_unchanged": true,
+  "figure6c_annotation_targets": [
+    53.54713128105433,
+    10.0
+  ],
+  "figure6c_annotation_inside_axes": true,
+  "figure4_free_synthesis_check_2026": [
+    {
+      "comparator": "Amazon Deep Archive",
+      "retrieval_feasibility_boundary_percent": 63.67707592842629,
+      "free_synthesis_dna_total_at_100_percent_retrieval_usd": 197.35980411511545,
+      "comparator_total_at_100_percent_retrieval_usd": 134.22062237562497
+    },
+    {
+      "comparator": "Tape On-premise",
+      "retrieval_feasibility_boundary_percent": 4.262603459319453,
+      "free_synthesis_dna_total_at_100_percent_retrieval_usd": 197.35980411511545,
+      "comparator_total_at_100_percent_retrieval_usd": 8.412665837517006
+    }
+  ],
+  "scientific_files_hash_checked_unchanged": 13,
+  "changed_notebook_cells": [
+    "paper-2026-035",
+    "paper-2026-039",
+    "paper-2026-055"
+  ],
+  "all_four_notebooks_valid_and_output_free": true,
+  "figure_validation_tests": {
+    "command": "python -m unittest tests.test_paper_notebook tests.test_paper_results_export -v",
+    "passed": 21
+  },
+  "manuscript_pages": 21,
+  "visual_inspection_pdf_pages": [
+    9,
+    11
+  ],
+  "manuscript_sha256": "909cbcf893fe3e0b0ed7d3342cbcb0fea50fbadef607d3ed2b7efcbbbf7fbf4e",
+  "all_14_embedded_panels_match_generated_assets": true
+}

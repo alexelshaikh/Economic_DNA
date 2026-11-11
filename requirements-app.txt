@@ -1,0 +1,2 @@
+# Compatibility for existing native deployments.
+-r website/requirements.txt

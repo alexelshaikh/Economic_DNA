@@ -1,0 +1,314 @@
+{
+  "manuscript_sha256": "909cbcf893fe3e0b0ed7d3342cbcb0fea50fbadef607d3ed2b7efcbbbf7fbf4e",
+  "method": "PDF drawing-stream membership and RGB rendering at 100 dpi; no rescaling",
+  "panels": [
+    {
+      "figure": 1,
+      "panel": "F1",
+      "pdf_pages": [
+        4
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        469.19952392578125,
+        353.99951171875
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        469.19952392578125,
+        353.99951171875
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 2,
+      "panel": "F2a",
+      "pdf_pages": [
+        5
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        757.2947387695312,
+        288.010986328125
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        757.2947387695312,
+        288.010986328125
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 2,
+      "panel": "F2b",
+      "pdf_pages": [
+        5
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        733.3572387695312,
+        288.010986328125
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        733.3572387695312,
+        288.010986328125
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 2,
+      "panel": "F2c",
+      "pdf_pages": [
+        5
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        742.0447387695312,
+        288.010986328125
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        742.0447387695312,
+        288.010986328125
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 3,
+      "panel": "F3a",
+      "pdf_pages": [
+        7
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        728.3995361328125,
+        368.3995056152344
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        728.3995361328125,
+        368.3995056152344
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 3,
+      "panel": "F3b",
+      "pdf_pages": [
+        7
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        728.3995361328125,
+        368.3995056152344
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        728.3995361328125,
+        368.3995056152344
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 3,
+      "panel": "F3c",
+      "pdf_pages": [
+        7
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        728.3995361328125,
+        368.3995056152344
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        728.3995361328125,
+        368.3995056152344
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 4,
+      "panel": "M1",
+      "pdf_pages": [
+        9
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        1160.3995361328125,
+        416.5497741699219
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        1160.3995361328125,
+        416.5497741699219
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 4,
+      "panel": "S2",
+      "pdf_pages": [
+        9
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        1232.3995361328125,
+        488.5497741699219
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        1232.3995361328125,
+        488.5497741699219
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 5,
+      "panel": "S4",
+      "pdf_pages": [
+        10
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        691.0072021484375,
+        454.7995300292969
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        691.0072021484375,
+        454.7995300292969
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 6,
+      "panel": "S4c",
+      "pdf_pages": [
+        11
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        325.19952392578125,
+        346.7995300292969
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        325.19952392578125,
+        346.7995300292969
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 6,
+      "panel": "S4d",
+      "pdf_pages": [
+        11
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        325.19952392578125,
+        346.7995300292969
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        325.19952392578125,
+        346.7995300292969
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 6,
+      "panel": "S10",
+      "pdf_pages": [
+        11
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        423.999755859375,
+        325.19952392578125
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        423.999755859375,
+        325.19952392578125
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    },
+    {
+      "figure": 6,
+      "panel": "S11",
+      "pdf_pages": [
+        11
+      ],
+      "asset_drawing_embedded_in_pdf": true,
+      "reference_points": [
+        0.0,
+        0.0,
+        423.999755859375,
+        325.19952392578125
+      ],
+      "generated_points": [
+        0.0,
+        0.0,
+        423.999755859375,
+        325.19952392578125
+      ],
+      "raster_equal_100dpi": true,
+      "mean_absolute_rgb_difference": 0.0
+    }
+  ]
+}
