@@ -291,5 +291,5 @@ class AppRegressions(unittest.TestCase):
         app.button(key="calculate_header").click().run()
         self.assertFalse(app.exception)
         self.assertTrue(app.error)
-        self.assertEqual(app.metric[0].value, "1 TB")
+        self.assertEqual(test_app.summary_element(app, "archive-size").text, "1 TB")
         self.assertEqual(len(app.get("plotly_chart")), 8)

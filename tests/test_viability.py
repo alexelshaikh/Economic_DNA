@@ -167,6 +167,17 @@ class ViabilityTests(unittest.TestCase):
 
 
 class ViabilityChartTests(unittest.TestCase):
+    def test_hover_labels_match_visible_points_in_each_gain_region(self):
+        result = dna_cost_advantage(Scenario(), "dna_synthesis_cost_per_mb", "Tape On-premise", False)
+        figure = viability_chart(result)
+        for trace in figure.data[:2]:
+            self.assertEqual(len(trace.hovertext), len(result.curve))
+            for value, text in zip(trace.y, trace.hovertext):
+                if value is None:
+                    self.assertEqual(text, "")
+                else:
+                    self.assertIn("Tape On-premise", text)
+
     def test_signed_axis_zero_line_crossing_and_both_gain_regions(self):
         result = dna_cost_advantage(Scenario(annual_retrieval_percent=0.001), "dna_synthesis_cost_per_mb", "Tape On-premise", False)
         for theme in ("light", "dark"):

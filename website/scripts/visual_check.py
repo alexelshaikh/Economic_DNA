@@ -21,7 +21,7 @@ def capture(url: str, output_dir: Path) -> None:
         driver.set_window_size(1440, 1100)
         driver.get(url)
         WebDriverWait(driver, 30).until(
-            lambda page: len(page.find_elements(By.CSS_SELECTOR, '[data-testid="stMetric"]')) == 4
+            lambda page: len(page.find_elements(By.CSS_SELECTOR, '.cost-ranking li')) == 4
         )
         WebDriverWait(driver, 30).until(
             lambda page: len(page.find_elements(By.CSS_SELECTOR, '[data-testid="stPlotlyChart"]')) >= 2
@@ -51,7 +51,7 @@ def capture(url: str, output_dir: Path) -> None:
         mobile = output_dir / "mobile.png"
         driver.save_screenshot(str(mobile))
 
-        metrics = [item.text.replace("\n", ": ") for item in driver.find_elements(By.CSS_SELECTOR, '[data-testid="stMetric"]')]
+        metrics = [item.text.replace("\n", ": ") for item in driver.find_elements(By.CSS_SELECTOR, '.cost-ranking li')]
         print(f"Rendered metrics: {metrics}")
         for screenshot in (desktop, dna_costs, mobile):
             with Image.open(screenshot) as image:

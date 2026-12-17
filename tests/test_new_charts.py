@@ -69,6 +69,16 @@ class HistoricalOverlayChartTests(unittest.TestCase):
 
 
 class LifecycleOverlayChartTests(unittest.TestCase):
+    def test_chart_theme_keeps_legend_below_plot_without_unused_trace_defaults(self):
+        result = simulate_scenario(Scenario())
+        for theme in ("light", "dark"):
+            with self.subTest(theme=theme):
+                figure = lifecycle_chart(result, False, True, theme)
+                self.assertNotIn("data", figure.layout.template.to_plotly_json())
+                self.assertEqual(figure.layout.legend.orientation, "h")
+                self.assertLess(figure.layout.legend.y, 0)
+                self.assertEqual(figure.layout.legend.yanchor, "top")
+
     def test_uncertainty_band_adds_a_filled_trace_behind_the_lines(self):
         scenario = Scenario(horizon_years=10)
         result = simulate_scenario(scenario)

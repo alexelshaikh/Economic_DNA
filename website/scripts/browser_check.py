@@ -32,8 +32,8 @@ def check(url: str, output: Path, channel: str | None) -> None:
 
         def tab(label, chart):
             expect(page.locator('.stApp')).to_have_attribute("data-test-script-state", "notRunning")
-            if model(0).is_visible():
-                model(0).click()
+            if page.locator(".close-costs").is_visible():
+                page.locator(".close-costs").click()
             page.get_by_role("tab", name=label, exact=True).click()
             expect(page.locator(f".st-key-chart_{chart} .js-plotly-plot")).to_be_visible()
 
@@ -59,7 +59,7 @@ def check(url: str, output: Path, channel: str | None) -> None:
             color = "#17191d" if theme == "dark" else "#ffffff"
             current.wait_for_function("color => document.querySelector('.st-key-chart_viability .js-plotly-plot')?.layout.plot_bgcolor === color", arg=color)
             expect(current.locator(".st-key-viability_driver").get_by_text("Cost driver", exact=True)).to_have_css(
-                "color", "rgb(233, 237, 242)" if theme == "dark" else "rgb(32, 38, 45)"
+                "color", "rgb(233, 237, 242)" if theme == "dark" else "rgb(23, 34, 59)"
             )
 
         def check_initial_model_costs(current):
@@ -90,7 +90,9 @@ def check(url: str, output: Path, channel: str | None) -> None:
             expect(current.locator('.stApp')).to_have_attribute("data-test-script-state", "notRunning")
             tabs = current.get_by_role("tab")
             expect(tabs).to_have_count(6)
-            expect(current.locator('[role="tab"][aria-selected="true"]')).to_have_css("background-color", "rgb(8, 127, 140)")
+            active = current.locator('[role="tab"][aria-selected="true"]')
+            inactive = current.locator('[role="tab"][aria-selected="false"]').first
+            assert active.evaluate("e => getComputedStyle(e).color") != inactive.evaluate("e => getComputedStyle(e).color")
             assert tabs.evaluate_all("""elements => elements.every(tab => {
                 const rect = tab.getBoundingClientRect();
                 const list = tab.closest('[role="tablist"]').getBoundingClientRect();
@@ -98,9 +100,31 @@ def check(url: str, output: Path, channel: str | None) -> None:
                 return rect.height >= 48 && rect.left >= list.left - 1 && rect.right <= list.right + 1
                     && rect.bottom <= list.bottom + 1 && text.left >= rect.left && text.right <= rect.right;
             })"""), "Analysis tabs are clipped or too small"
-            for control in current.locator('.st-key-cost-rail label:visible').all():
+            expect(current.locator(".summary-header .edit-costs")).to_have_count(0)
+            expect(current.locator(".cost-card .edit-costs:visible")).to_have_count(4)
+            expect(current.locator(".st-key-technology-list .edit-costs")).to_have_count(5)
+            assert current.locator(".st-key-topbar").evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+
+        def open_prices(current=page, technology="dna", source=".cost-card"):
+            trigger = current.locator(f'{source} .edit-costs[data-model="{technology}"]')
+            trigger.click()
+            expect(trigger).to_have_attribute("aria-expanded", "true")
+            expect(current.locator(".close-costs")).to_be_visible()
+            controls = current.locator(".st-key-cost-rail label:visible")
+            expect(controls).to_have_count(5)
+            for control in controls.all():
                 assert control.bounding_box()["height"] >= 44
-                expect(control).to_have_css("border-top-width", "1px")
+
+        def check_price_alignment(current):
+            assert current.locator(".cost-card").evaluate_all("""cards => {
+                const rows = new Map();
+                return cards.every(card => {
+                    const row = card.getBoundingClientRect().top;
+                    const price = card.querySelector("strong").getBoundingClientRect().top;
+                    if (!rows.has(row)) rows.set(row, price);
+                    return Math.abs(rows.get(row) - price) < 1;
+                });
+            }"""), "Prices in the same row should align when a label or badge wraps"
 
         page.wait_for_function("window.__dnaFormControls !== undefined")
         check_initial_model_costs(page)
@@ -126,12 +150,24 @@ def check(url: str, output: Path, channel: str | None) -> None:
         tab("Lifecycle", "lifecycle")
         page.wait_for_function("document.querySelector('.st-key-chart_lifecycle .js-plotly-plot')?.layout.plot_bgcolor === '#ffffff'")
         expect(page.locator('[data-stale="true"]')).to_have_count(0)
+        # A local chart setting should leave the independent breakdown in place.
+        breakdown = page.locator(".st-key-chart_breakdown .js-plotly-plot")
+        breakdown.evaluate("e => window.originalBreakdown = e")
+        band = page.get_by_text("DNA uncertainty band", exact=True)
+        band.click()
+        page.wait_for_function("document.querySelector('.st-key-chart_lifecycle .js-plotly-plot').data.some(t => t.fill === 'toself')")
+        assert breakdown.evaluate("e => e === window.originalBreakdown")
+        band.click()
+        page.wait_for_function("!document.querySelector('.st-key-chart_lifecycle .js-plotly-plot').data.some(t => t.fill === 'toself')")
         initial_frames = len(sent_frames)
         chart = page.locator(".st-key-chart_lifecycle .js-plotly-plot")
         chart.evaluate("e => e.dataset.inputActionCheck = 'original'")
         archive = page.get_by_label("Archive size", exact=True)
         archive.fill("2")
         pending(True)  # Visible before blur or form submission.
+        button("copy_scenario_link").click()
+        expect(page.locator(".copy-status")).to_have_text("Link copied without pending edits")
+        expect(page.locator(".cost-ranking li strong")).to_have_text(["$8.41", "$110.92", "$225.43", "$15.63B"])
         archive.fill("1")
         pending(False)
         archive.press("Tab")
@@ -148,21 +184,41 @@ def check(url: str, output: Path, channel: str | None) -> None:
             pending(True)
         button("global_reset").click()
         pending(False)
-        model(1).click()
+        expect(page.locator(".modified-badge:visible")).to_have_count(0)
+        open_prices(technology="custom", source=".st-key-technology-list")
+        expect(page.locator(".st-key-custom_name input")).to_be_visible()
+        expect(page.locator(".st-key-tech_custom input")).not_to_be_checked()
+        open_prices(technology="amazon", source=".st-key-technology-list")
+        expect(page.locator(".st-key-amazon_put_per_1000 input")).to_be_visible()
+        page.locator(".close-costs").click()
+        expect(page.locator(".st-key-technology-amazon .edit-costs")).to_be_focused()
+        pending(False)
+        open_prices()
         expect(model(1).locator("p")).to_have_css("color", "rgb(255, 255, 255)")
+        page.get_by_text("Show advanced cost assumptions", exact=True).click()
+        expect(page.locator(".st-key-dna_cost_base_year input")).to_be_visible()
+        page.get_by_text("Show advanced cost assumptions", exact=True).click()
+        page.keyboard.press("Escape")
+        expect(page.locator('.cost-card .edit-costs[data-model="dna"]')).to_be_focused()
+        page.keyboard.press("Enter")
         synthesis = page.get_by_label("Synthesis cost (USD/MB)", exact=True)
+        expect(synthesis).to_be_visible()
         for field in ("dna_synthesis_cost", "dna_sequencing_cost"):
             for suffix in ("div10", "mul10"):
                 button(f"{field}_{suffix}").hover()
                 page.wait_for_timeout(600)
                 expect(page.get_by_role("tooltip")).to_have_count(0)
         synthesis.fill("123")
+        dna_badge = page.locator(".st-key-technology-dna .modified-badge")
+        expect(dna_badge).to_be_visible()
+        expect(page.locator(".cost-card .modified-badge")).to_have_count(0)
         button("dna_synthesis_cost_div10").click()
         expect(synthesis).to_have_value("12.3")
         button("dna_synthesis_cost_mul10").evaluate("b => { b.click(); b.click(); b.click(); }")
         expect(synthesis).to_have_value("12300")
         button("reset_dna").click()
         pending(False)
+        expect(dna_badge).to_be_hidden()
         model(5).click()
         page.get_by_label("Display name", exact=True).fill("My archive")
         pending(True)
@@ -179,7 +235,7 @@ def check(url: str, output: Path, channel: str | None) -> None:
         header.evaluate("e => e.dataset.stabilityCheck = 'original'")
         page.get_by_label("Archive size", exact=True).fill("2")
         page.get_by_label("Archive size", exact=True).press("Tab")
-        model(1).click()
+        open_prices()
         page.get_by_label("Synthesis cost (USD/MB)", exact=True).fill("123")
         model(2).click()
         model(1).click()
@@ -190,15 +246,18 @@ def check(url: str, output: Path, channel: str | None) -> None:
         expect(page.locator(".st-key-chart_viability .js-plotly-plot")).to_be_visible()
         select_chart_option("Compare DNA with", "Tape On-premise")
         pending(True)
-        expect(page.locator("[data-testid=stMetricValue]").first).to_have_text("1 TB")
+        expect(page.locator(".archive-size").first).to_have_text("1 TB")
         expect(header).to_have_attribute("data-stability-check", "original")
         expect(page.get_by_label("Archive size", exact=True)).to_have_value(re.compile(r"2(?:\.0+)?"))
         button("calculate_header").click()
-        expect(page.locator("[data-testid=stMetricValue]").first).to_have_text("2 TB")
+        expect(page.locator(".archive-size").first).to_have_text("2 TB")
         pending(False)
+        expect(dna_badge).to_be_visible()
+        expect(page.locator('.cost-card:has([data-model="dna"]) .modified-badge')).to_be_visible()
+        check_price_alignment(page)
         expect(page.get_by_role("tab", name="Sensitivity", exact=True)).to_have_attribute("aria-selected", "true")
         frames_after_calculate = len(sent_frames)
-        model(1).click()
+        open_prices()
         button("dna_synthesis_cost_div10").click()
         expect(synthesis).to_have_value("12.3")
         pending(True)
@@ -214,7 +273,7 @@ def check(url: str, output: Path, channel: str | None) -> None:
         expect(page.get_by_label("Archive size", exact=True)).to_have_value(re.compile(r"3(?:\.0+)?"))
         pending(True)
         expander = page.locator('[data-testid="stExpander"] summary')
-        expect(expander).to_have_css("background-color", "rgb(27, 30, 35)")
+        expect(expander).to_have_css("background-color", "rgb(41, 45, 53)")
         expect(expander.locator("p")).to_have_css("color", "rgb(233, 237, 242)")
         check_navigation(page)
         page.mouse.move(400, 80)
@@ -225,10 +284,10 @@ def check(url: str, output: Path, channel: str | None) -> None:
         page.get_by_text("Example scenarios", exact=True).click()
         button("preset_4").click()
         expect(page.get_by_label("Annual retrieval (%)", exact=True)).to_have_value("0.001")
-        model(1).click()
+        open_prices()
         expect(page.get_by_label("Synthesis cost (USD/MB)", exact=True)).to_have_value("123")
         button("calculate_header").click()
-        expect(page.locator("[data-testid=stMetricValue]").first).to_have_text("1K TB")
+        expect(page.locator(".archive-size").first).to_have_text("1 PB")
         pending(False)
         tab("Sensitivity", "breakeven")
         expect(page.locator(".contract-table").first).not_to_contain_text("Not reachable")
@@ -277,7 +336,7 @@ def check(url: str, output: Path, channel: str | None) -> None:
         preservation_url = page.url
         shared = context.new_page()
         shared.goto(page.url)
-        expect(shared.locator("[data-testid=stMetricValue]").first).to_have_text("1K TB")
+        expect(shared.locator(".archive-size").first).to_have_text("1 PB")
         expect(shared.get_by_label("Annual retrieval (%)", exact=True)).to_have_value("0.001")
         shared.close()
         tab("DNA unit costs", "dna_synthesis")
@@ -293,15 +352,15 @@ def check(url: str, output: Path, channel: str | None) -> None:
         button("calculate_header").click()
         expect(page.get_by_text(re.compile("no larger than the archive"))).to_be_visible()
         pending(True)
-        expect(page.locator("[data-testid=stMetricValue]").first).to_have_text("1K TB")
+        expect(page.locator(".archive-size").first).to_have_text("1 PB")
         page.get_by_label("Average asset size", exact=True).fill("1")
         pending(False)
         button("global_reset").click()
         pending(True)
-        expect(page.locator("[data-testid=stMetricValue]").first).to_have_text("1K TB")
+        expect(page.locator(".archive-size").first).to_have_text("1 PB")
         button("calculate_header").click()
         pending(False)
-        expect(page.locator("[data-testid=stMetricValue]").first).to_have_text("1 TB")
+        expect(page.locator(".archive-size").first).to_have_text("1 TB")
 
         dark = browser.new_page(viewport={"width": 1440, "height": 1000}, color_scheme="dark")
         dark.set_default_timeout(30000)
@@ -365,9 +424,15 @@ def check(url: str, output: Path, channel: str | None) -> None:
                 frames_before_close = len(mobile_frames)
                 mobile.locator('.st-key-tech_custom label').scroll_into_view_if_needed()
                 expect(closer).to_be_in_viewport()
+                open_prices(mobile, "tape", ".st-key-technology-list")
+                expect(mobile.locator('[data-testid="stSidebar"]')).to_have_attribute("aria-expanded", "false")
+                expect(mobile.locator(".st-key-tape_media_per_tb input")).to_be_visible()
+                mobile.keyboard.press("Escape")
+                expect(opener).to_be_focused()
+                opener.click()
                 closer.click()
                 expect(mobile.locator('[data-testid="stSidebar"]')).to_have_attribute("aria-expanded", "false")
-                expect(mobile.locator("[data-testid=stMetricValue]").first).to_have_text("1 TB")
+                expect(mobile.locator(".archive-size").first).to_have_text("1 TB")
                 expect(mobile.locator('.st-key-calculate_header button:visible')).to_contain_text("Update charts")
                 assert mobile.locator('.st-key-calculate_header button:visible p').bounding_box()["height"] <= 24, "Pending calculation label wraps"
                 opener.click()
@@ -379,7 +444,7 @@ def check(url: str, output: Path, channel: str | None) -> None:
                 mobile.locator('.st-key-calculate_scenario button:visible').click()
                 expect(mobile.locator('[data-testid="stSidebar"]')).to_have_attribute("aria-expanded", "false")
                 expect(mobile.locator('[data-testid="stSidebar"]')).to_have_css("opacity", "0")
-                expect(mobile.locator("[data-testid=stMetricValue]").first).to_have_text("5 TB")
+                expect(mobile.locator(".archive-size").first).to_have_text("5 TB")
                 expect(mobile.locator('.st-key-calculate_header button:visible')).to_contain_text("Calculate")
                 assert mobile.evaluate("performance.timeOrigin") == origin, "Calculate reloaded the page"
                 mobile.locator('.st-key-chart_lifecycle').scroll_into_view_if_needed()
@@ -393,11 +458,21 @@ def check(url: str, output: Path, channel: str | None) -> None:
                 outlook_mobile.scroll_into_view_if_needed()
                 assert outlook_mobile.evaluate("e => {const r=e.getBoundingClientRect(); return [...e.querySelectorAll('.annotation-text')].every(a => {const b=a.getBoundingClientRect(); return b.left >= r.left && b.right <= r.right;});}"), "Crossover labels extend outside the mobile chart"
                 shot(f"mobile-outlook-{width}", mobile)
-                mobile.locator('.st-key-cost-rail [data-testid="stRadioOption"]:has(input[value="1"])').click()
+                open_prices(mobile)
                 expect(mobile.get_by_label("Synthesis cost (USD/MB)", exact=True)).to_be_visible()
                 mobile.locator('.st-key-dna_synthesis_cost_div10 button:visible').click()
                 expect(mobile.locator('.st-key-calculate_panel button:visible')).to_contain_text("Update charts")
                 shot(f"mobile-cost-panel-{width}", mobile)
+                link = mobile.locator(".st-key-copy_scenario_link button:visible")
+                assert link.bounding_box()["x"] >= opener.bounding_box()["x"] + opener.bounding_box()["width"]
+                for index, total in enumerate(("$7.81B", "$781.39M")):
+                    if index:
+                        open_prices(mobile)
+                        mobile.locator(".st-key-dna_synthesis_cost_div10 button:visible").click()
+                    mobile.locator(".st-key-calculate_panel button:visible").click()
+                    expect(mobile.locator(".close-costs")).to_be_hidden()
+                    expect(mobile.locator(".cost-ranking li strong").last).to_have_text(total)
+                    check_price_alignment(mobile)
                 mobile.locator('.st-key-theme_toggle button:visible').click()
                 expect(mobile.locator(".theme-dark")).to_be_attached()
                 opener.click()

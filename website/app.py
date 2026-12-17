@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import html
 import json
 import math
@@ -11,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pandas as pd
 import streamlit as st
 
-# Form context for the main-area widgets (see the comment before the cost
-# rail): pinned to streamlit==1.63.0, whose form internals these touch.
+# Form context for the main-area widgets (see the comment before the price
+# editor): pinned to streamlit==1.63.0, whose form internals these touch.
 from streamlit.elements.lib.form_utils import FormData as _FormData
 
 from economic_dna import (
@@ -39,6 +40,7 @@ from economic_dna.visualization import (
     format_display_number,
     lifecycle_chart,
     palette_for,
+    technology_color,
     projection_chart,
     sensitivity_chart,
     viability_chart,
@@ -47,6 +49,7 @@ from economic_dna.visualization import (
 
 st.set_page_config(
     page_title="DNA Storage Cost Explorer",
+    page_icon="🧬",
     layout="wide",
     # "auto" keeps the sidebar expanded on desktop and collapsed on phones,
     # where it renders as a full-screen overlay (see the mobile media query).
@@ -132,91 +135,12 @@ _THEME_SYNC_JS = """
 
 st.iframe(_THEME_SYNC_JS, width=1, height=1)
 
-# Click-away close for the cost panel: a one-shot iframe attaches a document
-# listener on the parent page that selects the rail's ✕ radio option whenever
-# a click lands outside the rail and the panel. The flag guards against
-# duplicate listeners (the iframe is re-created on every rerun).
-_COST_CLICK_AWAY_JS = """
-<script>
-(() => {
-  if (parent.document.__costClickAway) return;
-  parent.document.__costClickAway = true;
-  let downInside = false;
-  const inside = (target) => {
-    const rail = parent.document.querySelector(".st-key-cost-rail");
-    const panel = parent.document.querySelector(".st-key-cost-panel");
-    return (rail && rail.contains(target)) || (panel && panel.contains(target));
-  };
-  // A drag that STARTS inside the rail or panel must never close the panel,
-  // even if it is released outside (the click then fires on the common
-  // ancestor, which would look like an outside click).
-  parent.document.addEventListener("pointerdown", (event) => {
-    downInside = inside(event.target);
-  }, true);
-  parent.document.addEventListener("click", (event) => {
-    const closePanel = () => {
-      const closeLabel = parent.document.querySelector(
-        '.st-key-cost-rail label:has(input[value="0"])'
-      );
-      // Deferred: a click synthesized inside another event's capture phase
-      // is swallowed, so close after the original click has fully completed.
-      if (closeLabel) setTimeout(() => closeLabel.click(), 0);
-    };
-    const targetInside = inside(event.target);
-    if (downInside) {
-      // Released outside after pressing inside: keep the panel open.
-      if (!targetInside) return;
-      // Pressed and released on the already-selected model tab: toggle close.
-      const label = event.target.closest(".st-key-cost-rail [role='radiogroup'] label");
-      if (label) {
-        const input = label.querySelector("input");
-        if (input && input.checked && input.value !== "0") closePanel();
-      }
-      return;
-    }
-    if (targetInside) return;
-    closePanel();
-  }, true);
-})();
-</script>
-"""
-st.iframe(_COST_CLICK_AWAY_JS, width=1, height=1)
-
-# Close the mobile sheet through its native control, preserving the session.
-_SIDEBAR_CLOSE_JS = """
-<script>
-(() => {
-  if (parent.innerWidth > 640) return;
-  const sidebar = parent.document.querySelector('[data-testid="stSidebar"][aria-expanded="true"]');
-  const close = sidebar?.querySelector('[data-testid="stSidebarCollapseButton"] button');
-  if (close) close.click();
-})();
-</script>
-"""
 
 def _toggle_theme() -> None:
     new_theme = "dark" if st.session_state["theme"] == "light" else "light"
     st.session_state["theme"] = new_theme
     st.query_params["theme"] = new_theme
 
-
-with _scenario_container("theme-toggle-anchor"):
-    st.form_submit_button(
-        label=None,
-        icon=":material/dark_mode:" if theme == "light" else ":material/light_mode:",
-        key="theme_toggle",
-        help="Switch to dark mode" if theme == "light" else "Switch to light mode",
-        on_click=_toggle_theme,
-    )
-# Cost-assumption models for the right-edge rail. Each key is a widget prefix
-# (matching the scenario parameter names), and the label is the tab handle.
-COST_MODELS = [
-    ("dna", "DNA"),
-    ("amazon", "Amazon"),
-    ("azure", "Azure"),
-    ("tape", "Tape"),
-    ("custom", "Custom"),
-]
 
 # Widget keys per cost model, used by the per-model "Reset to defaults"
 # buttons: only the listed keys are restored to the paper baseline.
@@ -245,6 +169,15 @@ MODEL_WIDGET_KEYS = {
     ],
 }
 
+# Keep the stable simulation keys separate from the editable Custom name.
+# The order matches the cost editor's model selector.
+TECHNOLOGY_CONTROLS = {
+    "DNA": ("dna", "DNA", "Archival storage using DNA synthesis and sequencing."),
+    "Amazon Deep Archive": ("amazon", "Amazon S3", "Amazon S3 Glacier Deep Archive."),
+    "Azure Blob Archive": ("azure", "Azure Blob", "Microsoft Azure Blob Storage Archive tier."),
+    "Tape On-premise": ("tape", "Tape", "On-premise tape storage with periodic media replacement."),
+    "Custom storage": ("custom", "Custom", "User-defined storage cost model."),
+}
 
 
 SIDEBAR_WIDGET_KEYS = [
@@ -424,11 +357,10 @@ def _widget_state_from_scenario(
         "retrieval": scenario.annual_retrieval_percent,
         "start_year_widget": scenario.start_year,
         "horizon": scenario.horizon_years,
-        "tech_dna": "DNA" in scenario.technologies,
-        "tech_amazon": "Amazon Deep Archive" in scenario.technologies,
-        "tech_azure": "Azure Blob Archive" in scenario.technologies,
-        "tech_tape": "Tape On-premise" in scenario.technologies,
-        "tech_custom": "Custom storage" in scenario.technologies,
+        **{
+            f"tech_{model}": technology in scenario.technologies
+            for technology, (model, _, _) in TECHNOLOGY_CONTROLS.items()
+        },
         "discount": scenario.discount_rate_percent,
         "dna_cost_base_year": scenario.dna_cost_base_year,
         "dna_synthesis_cost": scenario.dna_synthesis_cost_per_mb,
@@ -481,14 +413,8 @@ def _scenario_from_widgets(widgets: dict[str, bool | float | int | str]) -> Scen
     asset_multiplier = {"MB": 1, "GB": 1000}[widgets["asset_unit"]]
     technologies = tuple(
         technology
-        for selected, technology in (
-            (widgets["tech_dna"], "DNA"),
-            (widgets["tech_amazon"], "Amazon Deep Archive"),
-            (widgets["tech_azure"], "Azure Blob Archive"),
-            (widgets["tech_tape"], "Tape On-premise"),
-            (widgets["tech_custom"], "Custom storage"),
-        )
-        if selected
+        for technology, (model, _, _) in TECHNOLOGY_CONTROLS.items()
+        if widgets[f"tech_{model}"]
     )
     return Scenario(
         archive_size_tb=widgets["archive_value"] * archive_multiplier,
@@ -538,6 +464,8 @@ def _scenario_from_widgets(widgets: dict[str, bool | float | int | str]) -> Scen
 
 def _money(value: float) -> str:
     absolute = abs(value)
+    if absolute >= 1e15:
+        return f"${format_display_number(value)}"
     for threshold, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
         if absolute >= threshold:
             return f"${value / threshold:,.2f}{suffix}"
@@ -553,23 +481,113 @@ def _money_in_words(value: float) -> str:
     return f"USD {value:,.6g}"
 
 
-def _quantity(value: float) -> str:
-    absolute = abs(value)
-    for threshold, suffix in ((1e15, "Q"), (1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
-        if absolute >= threshold:
-            return f"{value / threshold:,.2f}{suffix}"
-    return f"{value:,.0f}"
+# These small line icons share a 24 x 24 view box.
+_ICONS = {
+    "DNA": '<path d="M5 3c0 11 14 7 14 18M19 3C19 14 5 10 5 21M6 5h12M6 19h12M9 8h6M9 16h6"/>',
+    "Amazon Deep Archive": '<path d="M6 18a4.5 4.5 0 0 1-.7-8.94 7 7 0 0 1 13.45 1.07A4 4 0 0 1 18 18Z"/>',
+    "Azure Blob Archive": '<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
+    "Tape On-premise": '<rect x="2" y="5" width="20" height="14" rx="3"/><circle cx="8" cy="12" r="2.5"/><circle cx="16" cy="12" r="2.5"/><path d="M8 14.5h8"/>',
+    "Custom storage": '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0"/>',
+    "settings": '<path d="M4 7h6m4 0h6M4 17h1m4 0h11"/><circle cx="12" cy="7" r="2.5"/><circle cx="7" cy="17" r="2.5"/>',
+    "edit": '<path d="m15 5 4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z"/>',
+    "external": '<path d="M6 18 18 6M7 6h11v11"/>',
+    "close": '<path d="M6 6l12 12M6 18 18 6"/>',
+    "check": '<path d="m5 12 4 4L19 6"/>',
+}
 
 
-def _archive_size_label(value_tb: float) -> str:
-    # Plain ",.3g" silently switches to "1e+03"-style scientific notation for
-    # any round value >= 1000 (any archive at or above 1 PB); the preset
-    # scenarios made this visible immediately, so it needed a real fix.
-    absolute = abs(value_tb)
-    for threshold, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
-        if absolute >= threshold:
-            return f"{value_tb / threshold:,.3g}{suffix}"
-    return f"{value_tb:,.3g}"
+def _icon(name: str) -> str:
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" '
+        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        f'{_ICONS[name]}</svg>'
+    )
+    encoded = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+    return f'<span aria-hidden="true" class="line-icon" style="mask-image:url(data:image/svg+xml;base64,{encoded})"></span>'
+
+
+def _relative_cost(cost: float, minimum: float, count: int) -> str:
+    if count == 1:
+        return "Only selection"
+    if cost == minimum:
+        return f'{_icon("check")} Lowest cost'
+    if minimum == 0:
+        return f"{_money(cost)} above lowest"
+    ratio = cost / minimum
+    rounded = float(f"{ratio:.3g}")
+    if not math.isfinite(rounded) or rounded == 1:
+        return f"{_money(cost - minimum)} above lowest"
+    return f"{format_display_number(rounded)}× lowest"
+
+
+def _edit_cost_button(model: str, name: str, *, icon_only: bool = False) -> str:
+    label = f"Edit {html.escape(name)} unit costs"
+    text = "" if icon_only else " Edit"
+    return (
+        f'<button type="button" class="edit-costs" data-model="{model}" '
+        f'title="{label}" aria-label="{label}">{_icon("edit")}{text}</button>'
+    )
+
+
+def _modified_badge(*, hidden: bool = False) -> str:
+    visibility = ' hidden="hidden"' if hidden else ""
+    return (
+        f'<span class="modified-badge" title="Cost assumptions differ from the paper baseline"{visibility}>'
+        'Modified</span>'
+    )
+
+
+def _comparison_summary(
+    scenario: Scenario, totals: pd.DataFrame, value_column: str, modified_models: set[str],
+) -> None:
+    """Rank the committed totals, including zero costs omitted by log axes."""
+    archive, unit, _, _ = _display_units(scenario)
+    count = len(totals)
+    end = scenario.start_year + scenario.horizon_years - 1
+    period = str(end) if end == scenario.start_year else f"{scenario.start_year}–{end}"
+    basis = (
+        f"Present value at {scenario.discount_rate_percent:g}%"
+        if scenario.discount_rate_percent else "Undiscounted"
+    )
+    objects = "object" if scenario.number_of_assets == 1 else "objects"
+    st.html(f"""
+        <h1 class="phone-brand"><span class="brand-mark">{_icon("DNA")}</span>DNA Storage Cost Explorer</h1>
+        <div class="summary-header">
+            <div class="summary-title">
+                <h2>Cost comparison</h2>
+                <span class="pending-notice" role="status" aria-live="polite"></span>
+            </div>
+            <div class="scenario-details">
+                <span><b class="archive-size">{archive:,.6g} {unit}</b> archive</span>
+                <span>{scenario.number_of_assets:,.6g} {objects}</span>
+                <span>{period}</span>
+                <span>{scenario.annual_retrieval_percent:,.6g}% retrieved annually</span>
+                <span>{basis} USD</span>
+            </div>
+        </div>
+    """)
+    ranked = totals.sort_values(value_column, kind="stable")
+    minimum = float(ranked.iloc[0][value_column])
+    cards = []
+    for row in ranked.to_dict("records"):
+        key = row["technology_key"]
+        model = TECHNOLOGY_CONTROLS[key][0]
+        name = row["technology"]
+        badge = _modified_badge() if model in modified_models else ""
+        cost = float(row[value_column])
+        relative = _relative_cost(cost, minimum, count)
+        cheapest = " lowest" if count > 1 and cost == minimum else ""
+        cards.append(
+            f'<li class="cost-card{cheapest}" style="--tech:{technology_color(key, theme)}">'
+            f'<div class="cost-heading"><div class="technology"><span>{_icon(key)}</span>{html.escape(name)}</div></div>'
+            f'{_edit_cost_button(model, name, icon_only=True)}'
+            f'<strong title="USD {cost:,.12g}">{_money(cost)}</strong>'
+            f'<div class="cost-details"><div class="relative-cost">{relative}</div>{badge}</div></li>'
+        )
+    st.html(
+        f'<ol aria-label="Lifecycle costs, lowest first" class="cost-ranking" '
+        f'style="--count:{count}">{"".join(cards)}</ol>'
+    )
 
 
 def _section_intro(title: str, description: str) -> None:
@@ -592,13 +610,21 @@ def _themed_table(columns: list[str], rows: list[list[str]]) -> None:
     )
 
 
-def _chart_downloads(
-    key: str,
-    csv_data: pd.DataFrame,
-    filename_base: str,
-    chart_key: str,
-) -> None:
-    st.markdown('<div class="export-label">Export chart</div>', unsafe_allow_html=True)
+# One source for chart filenames and the delegated browser export handler.
+CHART_FILES = {
+    "lifecycle": "dna-storage-lifecycle",
+    "breakdown": "dna-storage-cost-components",
+    "projection": "dna-storage-start-year-outlook",
+    "dna_synthesis": "dna-synthesis-cost-trajectory",
+    "dna_sequencing": "dna-sequencing-cost-trajectory",
+    "viability": "dna-cost-advantage",
+    "breakeven": "dna-synthesis-breakeven",
+    "sensitivity": "dna-cost-sensitivity",
+}
+
+
+def _chart_downloads(key: str, csv_data: pd.DataFrame) -> None:
+    filename_base = CHART_FILES[key]
     columns = st.columns(3)
     columns[0].download_button(
         "CSV",
@@ -625,152 +651,6 @@ def _chart_downloads(
         width="stretch",
         help="Download this graph as an editable vector image.",
     )
-    _bind_live_plotly_image_downloads(key, chart_key, filename_base)
-
-
-def _bind_live_plotly_image_downloads(key: str, chart_key: str, filename_base: str) -> None:
-    config_json = json.dumps(
-        {
-            "chartKey": chart_key,
-            "filename": filename_base,
-            "buttons": {
-                "png": f"download_{key}_png",
-                "svg": f"download_{key}_svg",
-            },
-        }
-    )
-    st.iframe(
-        f"""
-        <script>
-        (() => {{
-          const config = {config_json};
-          const findByKey = (key) => parent.document.querySelector(`.st-key-${{key}}`);
-          const findGraph = () => {{
-            const root = findByKey(config.chartKey);
-            return root ? root.querySelector(".js-plotly-plot") : null;
-          }};
-          const plotlyApi = () => parent.Plotly || parent.document.defaultView.Plotly;
-          const bind = () => {{
-            const graph = findGraph();
-            const Plotly = plotlyApi();
-            let bound = 0;
-            for (const [format, buttonKey] of Object.entries(config.buttons)) {{
-              const buttonRoot = findByKey(buttonKey);
-              const button = buttonRoot ? buttonRoot.querySelector("button") : null;
-              if (!button || button.dataset.livePlotlyExport === config.chartKey + format) {{
-                if (button) bound += 1;
-                continue;
-              }}
-              button.dataset.livePlotlyExport = config.chartKey + format;
-              button.addEventListener("click", (event) => {{
-                const liveGraph = findGraph();
-                const livePlotly = plotlyApi();
-                if (!liveGraph || !livePlotly || !livePlotly.downloadImage) return;
-                event.preventDefault();
-                event.stopPropagation();
-                event.stopImmediatePropagation();
-                const bounds = liveGraph.getBoundingClientRect();
-                const width = Math.max(320, Math.round(bounds.width || liveGraph._fullLayout?.width || 1200));
-                const height = Math.max(240, Math.round(bounds.height || liveGraph._fullLayout?.height || 500));
-                livePlotly.downloadImage(liveGraph, {{
-                  format,
-                  filename: config.filename,
-                  width,
-                  height,
-                  scale: format === "png" ? 2 : 1,
-                }});
-              }}, true);
-              bound += 1;
-            }}
-            return Boolean(graph && Plotly && Plotly.downloadImage && bound === 2);
-          }};
-          if (bind()) return;
-          let tries = 0;
-          const timer = setInterval(() => {{
-            tries += 1;
-            if (bind() || tries > 100) clearInterval(timer);
-          }}, 100);
-        }})();
-        </script>
-        """,
-        width=1,
-        height=1,
-    )
-
-
-def _bind_copy_link_button(key: str) -> None:
-    """Copies the browser's current address bar URL (already synced to the
-    committed scenario by Calculate) to the clipboard. Runs in the parent
-    document, like the other iframe-JS helpers here, so the Clipboard API
-    call is made by the top-level page rather than the sandboxed iframe."""
-    st.iframe(
-        f"""
-        <script>
-        (() => {{
-          const bind = () => {{
-            const root = parent.document.querySelector(".st-key-{key}");
-            const buttons = root ? Array.from(root.querySelectorAll("button")) : [];
-            // Streamlit can render a hidden 0x0 duplicate around tooltip state;
-            // bind the button the user can actually click.
-            const button = buttons.find((candidate) => {{
-              const rect = candidate.getBoundingClientRect();
-              const style = parent.getComputedStyle(candidate);
-              return rect.width > 0 && rect.height > 0
-                && style.display !== "none"
-                && style.visibility !== "hidden";
-            }}) || null;
-            if (!button || button.dataset.copyLinkBound) return Boolean(button);
-            button.dataset.copyLinkBound = "1";
-            const original = button.innerHTML;
-            const flash = (text) => {{
-              button.innerHTML = original;
-              button.append(Object.assign(parent.document.createElement("span"), {{ textContent: " " + text }}));
-              setTimeout(() => {{ button.innerHTML = original; }}, 1600);
-            }};
-            // Legacy fallback for browsers/contexts that block the async
-            // Clipboard API (older browsers, non-secure origins, some
-            // automation and enterprise policies) -- still gives feedback
-            // either way instead of a click that silently does nothing.
-            const legacyCopy = () => {{
-              const input = parent.document.createElement("input");
-              input.value = parent.location.href;
-              input.style.position = "fixed";
-              input.style.opacity = "0";
-              parent.document.body.appendChild(input);
-              input.focus();
-              input.select();
-              let ok = false;
-              try {{ ok = parent.document.execCommand("copy"); }} catch (err) {{ ok = false; }}
-              input.remove();
-              flash(ok ? "Copied!" : "Copy failed - copy the address bar");
-            }};
-            button.addEventListener("click", (event) => {{
-              event.preventDefault();
-              event.stopPropagation();
-              event.stopImmediatePropagation();
-              if (!parent.navigator.clipboard || !parent.navigator.clipboard.writeText) {{
-                legacyCopy();
-                return;
-              }}
-              parent.navigator.clipboard.writeText(parent.location.href).then(
-                () => flash("Copied!"),
-                () => legacyCopy(),
-              );
-            }}, true);
-            return true;
-          }};
-          if (bind()) return;
-          let tries = 0;
-          const timer = setInterval(() => {{
-            tries += 1;
-            if (bind() || tries > 100) clearInterval(timer);
-          }}, 100);
-        }})();
-        </script>
-        """,
-        width=1,
-        height=1,
-    )
 
 
 def _plot_config(filename: str) -> dict:
@@ -780,12 +660,16 @@ def _plot_config(filename: str) -> dict:
     }
 
 
-def _render_chart(figure, *, key: str, filename: str) -> None:
+def _render_chart(figure, *, key: str) -> None:
+    # The page headings label these charts. Keep their titles in image exports.
+    if key in {"lifecycle", "breakdown", "projection", "viability"}:
+        figure.update_layout(margin_t=36)
     st.plotly_chart(
         figure,
-        key=key,
+        key=f"chart_{key}",
         width="stretch",
-        config=_plot_config(filename),
+        theme=None,
+        config=_plot_config(CHART_FILES[key]),
     )
 
 
@@ -834,9 +718,11 @@ def _cached_observed_sequencing_costs() -> pd.DataFrame:
     return load_observed_sequencing_costs(logical_mb=True)
 
 
-initial = _initial_scenario()
-query = _query_mapping()
-initial_widgets = _widget_state_from_scenario(initial, query)
+# Only read the shared scenario on the first run. Parsing our own URL on
+# every submission would also deserialize the previous simulation.
+if "widget_defaults" not in st.session_state:
+    st.session_state["widget_defaults"] = _widget_state_from_scenario(_initial_scenario(), _query_mapping())
+widget_defaults = st.session_state["widget_defaults"]
 baseline_widgets = _widget_state_from_scenario(Scenario())
 
 
@@ -863,7 +749,15 @@ def _preset_button_label(preset_name: str) -> str:
     return f"{preset_name}\n{archive} | {asset} | {retrieval} | {retention}"
 
 
-def _bind_form_controls(committed: dict) -> None:
+def _displayed_values(values: dict) -> dict:
+    """Match the precision of the browser's number inputs."""
+    return {
+        key: float(NUMBER_INPUT_FORMATS.get(key, "%.2f") % value) if isinstance(value, float) else value
+        for key, value in values.items()
+    }
+
+
+def _bind_form_controls(committed: dict, *, close_editors: bool) -> None:
     # Keep Python callbacks as a fallback; the browser normally applies these
     # input-only actions to the existing form without submitting it.
     actions = {
@@ -879,14 +773,14 @@ def _bind_form_controls(committed: dict) -> None:
     for key in ("dna_synthesis_cost", "dna_sequencing_cost"):
         for suffix, factor in (("div10", 0.1), ("mul10", 10)):
             actions[f"{key}_{suffix}"] = {"scale": key, "factor": factor}
-    displayed = {}
-    for key, value in committed.items():
-        if isinstance(value, float):
-            precision = NUMBER_INPUT_FORMATS.get(key, "%.2f")
-            displayed[key] = float(precision % value)
-        else:
-            displayed[key] = value
-    config = json.dumps({"committed": committed, "displayed": displayed, "actions": actions})
+    exports = {key: {"chartKey": f"chart_{key}", "filename": name} for key, name in CHART_FILES.items()}
+    config = json.dumps({
+        "committed": committed, "displayed": _displayed_values(committed),
+        "defaultDisplayed": _displayed_values(baseline_widgets),
+        "models": [model for model, _, _ in TECHNOLOGY_CONTROLS.values()],
+        "actions": actions, "exports": exports,
+        "closeEditors": close_editors, "submission": st.session_state.get("submission", 0),
+    })
     script_path = Path(__file__).parent / "assets" / "form_controls.js"
     script = _form_script(script_path.stat().st_mtime_ns)
     # Escape user-entered names before embedding JSON, so they remain data,
@@ -899,11 +793,6 @@ def _bind_form_controls(committed: dict) -> None:
     )
 
 
-# Keep defaults stable across reruns and URL updates. Each widget declares its
-# own default so interrupted first renders never fall back to zero/minimum.
-widget_defaults = st.session_state.setdefault("widget_defaults", initial_widgets)
-
-
 def _scenario_number_input(label: str, *, key: str, **kwargs) -> int | float:
     if key in NUMBER_INPUT_FORMATS:
         kwargs.setdefault("format", NUMBER_INPUT_FORMATS[key])
@@ -912,18 +801,47 @@ def _scenario_number_input(label: str, *, key: str, **kwargs) -> int | float:
     return st.number_input(label, key=key, value=widget_defaults[key], **kwargs)
 
 
-# The graphs only follow the last calculated inputs: the initial load
-# counts as the first calculation. Every widget lives inside one form, so
-# edits never trigger reruns — the three Calculate buttons are form submits
-# and are the only way to commit changes.
-st.session_state.setdefault("committed_widgets", dict(initial_widgets))
+# Price and workload changes stay local until a Calculate button submits.
+st.session_state.setdefault("committed_widgets", dict(widget_defaults))
 
-# All inputs live in one form: Streamlit batches form widgets client-side and
-# reruns the script only on a submit, so editing parameters never re-renders
-# the buttons or the charts. The form block lives in the sidebar; the panel
-# and header Calculate join it through session-local containers.
+with st.container(key="topbar", horizontal=True, vertical_alignment="center"):
+    st.html(f'<span class="brand-mark">{_icon("DNA")}</span>')
+    st.title("DNA Storage Cost Explorer", anchor=False)
+    st.html(
+        '<a class="preprint" href="https://doi.org/10.48550/arXiv.2608.26342" '
+        f'target="_blank" rel="noopener">Preprint {_icon("external")}</a>'
+        '<span class="copy-status" role="status"></span>'
+    )
+    st.button("Copy link", key="copy_scenario_link", icon=":material/link:",
+              help="Copy a link to the last calculated scenario")
+    with _scenario_container("theme-toggle-anchor"):
+        st.form_submit_button(
+            label=None,
+            icon=":material/dark_mode:" if theme == "light" else ":material/light_mode:",
+            key="theme_toggle",
+            help="Switch to dark mode" if theme == "light" else "Switch to light mode",
+            on_click=_toggle_theme,
+        )
+    with _scenario_container("global-reset-btn"):
+        st.form_submit_button(
+            "Reset all", key="global_reset", icon=":material/restart_alt:",
+            help="Restore all fields to the paper baseline, including prices",
+            on_click=_reset_widget_keys, args=(WIDGET_KEYS,),
+        )
+    with _scenario_container("calculate-anchor"):
+        calculate_header = st.form_submit_button(
+            "Calculate", icon=":material/calculate:", key="calculate_header", type="primary",
+        )
+
 with st.sidebar:
     with st.form("scenario_form", border=False, enter_to_submit=False):
+        with st.container(key="sidebar-heading", horizontal=True, vertical_alignment="center"):
+            st.html(f'<div class="sidebar-title">{_icon("settings")} Scenario inputs</div>')
+            st.form_submit_button(
+                "Reset", key="sidebar_reset", on_click=_reset_widget_keys,
+                args=(SIDEBAR_WIDGET_KEYS,), icon=":material/restart_alt:",
+                help="Restore the workload, technologies and display options. Keep edited prices.",
+            )
         with st.expander("Example scenarios", expanded=False):
             with st.container(key="sidebar-presets"):
                 for index, preset_name in enumerate(PRESET_SCENARIOS):
@@ -936,170 +854,105 @@ with st.sidebar:
                         args=(preset_name,),
                         width="stretch",
                     )
-        with st.container(key="sidebar-reset-btn"):
-            st.form_submit_button(
-                "Reset workload",
-                key="sidebar_reset",
-                on_click=_reset_widget_keys,
-                args=(SIDEBAR_WIDGET_KEYS,),
-                width="stretch",
-                icon=":material/restart_alt:",
+        st.html('<h3 class="sidebar-section">Workload</h3>')
+        col_a, col_b = st.columns([1.25, 1])
+        with col_a:
+            archive_input = _scenario_number_input(
+                "Archive size",
+                key="archive_value",
+                help="Total logical data stored in the collection, before DNA coding, redundancy, or provider replication.",
             )
-        with st.container(key="sidebar-advanced-toggle"):
-            st.checkbox(
-                "Show advanced cost assumptions",
-                key="show_advanced",
-                help="Reveals price base years, durability, and replacement cycles in the cost "
-                "assumption panels on the right edge. Unit costs and decline rates -- the inputs "
-                "that drive the projections -- are always visible.",
+        with col_b:
+            archive_unit_input = st.radio(
+                "Unit", ["TB", "PB", "EB"], key="archive_unit", horizontal=True,
+                index=["TB", "PB", "EB"].index(widget_defaults["archive_unit"]),
+                help="Decimal capacity unit: 1 PB = 1,000 TB and 1 EB = 1,000,000 TB.",
             )
-        input_column, action_column = st.columns([6, 1], gap="small")
-        with input_column:
-            st.markdown(
-                """
-                <div class="sidebar-kicker">Scenario builder</div>
-                <div class="sidebar-title">Model inputs</div>
-                """,
-                unsafe_allow_html=True,
+
+        col_a, col_b = st.columns([1.25, 1])
+        with col_a:
+            asset_input = _scenario_number_input(
+                "Average asset size",
+                key="asset_value",
+                help="Average data object size. It determines object count.",
             )
-            st.markdown('<div class="sidebar-section">Workload and time</div>', unsafe_allow_html=True)
-            col_a, col_b = st.columns([2, 1])
-            with col_a:
-                archive_input = _scenario_number_input(
-                    "Archive size",
-                    key="archive_value",
-                    help="Total logical data stored in the collection, before DNA coding, redundancy, or provider replication.",
-                )
-            with col_b:
-                archive_unit_input = st.radio(
-                    "Unit", ["TB", "PB", "EB"], key="archive_unit", horizontal=True,
-                    index=["TB", "PB", "EB"].index(widget_defaults["archive_unit"]),
-                    help="Decimal capacity unit: 1 PB = 1,000 TB and 1 EB = 1,000,000 TB.",
-                )
-    
-            col_a, col_b = st.columns([2, 1])
-            with col_a:
-                asset_input = _scenario_number_input(
-                    "Average asset size",
-                    key="asset_value",
-                    help="Average data object size. It determines object count.",
-                )
-            with col_b:
-                asset_unit_input = st.radio(
-                    "Unit ", ["MB", "GB"], key="asset_unit", horizontal=True,
-                    index=["MB", "GB"].index(widget_defaults["asset_unit"]),
-                    help="Unit used for the average size of one asset.",
-                )
-    
-            time_col_a, time_col_b = st.columns(2)
-            with time_col_a:
-                start_year = _scenario_number_input(
-                    "Start year", min_value=2025, max_value=2500,
-                    key="start_year_widget", help="Calendar year in which the archive is first written.",
-                )
-            with time_col_b:
-                horizon = _scenario_number_input(
-                    "Retention (years)", min_value=1, max_value=10_000,
-                    key="horizon",
-                    help="Number of charged storage years, including the start year.",
-                )
-    
-            finance_col_a, finance_col_b = st.columns(2)
-            with finance_col_a:
-                retrieval = _scenario_number_input(
-                    "Annual retrieval (%)", min_value=0.0, max_value=10_000.0,
-                    step=0.25, key="retrieval", format=NUMBER_INPUT_FORMATS["retrieval"],
-                    help="Expected share of the logical archive retrieved each year. 1% means reading 10 TB per year from a 1 PB archive.",
-                )
-            with finance_col_b:
-                discount = _scenario_number_input(
-                    "Discount rate (%)",
-                    step=0.25, key="discount",
-                    help=(
-                        "Annual real discount rate for present-value results. "
-                        "Use 0% to count every future dollar at face value. "
-                        "Use a higher rate, such as 2-5%, if future costs should count less "
-                        "than costs paid near the start year."
-                    ),
-                )
-    
-            st.markdown('<div class="sidebar-section">Display</div>', unsafe_allow_html=True)
-            chart_col_a, chart_col_b = st.columns([1.4, 1])
-            with chart_col_a:
-                if st.session_state.get("projection_end", widget_defaults["projection_end"]) < start_year:
-                    st.session_state["projection_end"] = start_year
-                projection_end = _scenario_number_input(
-                    "Outlook end year", min_value=2025, max_value=2500,
-                    key="projection_end",
-                    help="Final archive start year included in the start-year outlook chart.",
-                )
-            with chart_col_b:
-                st.markdown('<div class="log-scale-label">Log</div>', unsafe_allow_html=True)
-                log_scale = st.toggle(
-                    label="Log scale",
-                    label_visibility="collapsed",
-                    key="log_scale",
-                    value=widget_defaults["log_scale"],
-                    help="Recommended when technologies differ by several orders of magnitude.",
-                )
-    
-            st.markdown('<div class="sidebar-section">Technologies</div>', unsafe_allow_html=True)
-            with st.container():
-                tech_col_a, tech_col_b = st.columns(2)
-                with tech_col_a:
-                    tech_dna = st.checkbox(
-                        "DNA", key="tech_dna", value=widget_defaults["tech_dna"],
-                        help="Archival storage using DNA synthesis and sequencing.",
+        with col_b:
+            asset_unit_input = st.radio(
+                "Unit ", ["MB", "GB"], key="asset_unit", horizontal=True,
+                index=["MB", "GB"].index(widget_defaults["asset_unit"]),
+                help="Unit used for the average size of one asset.",
+            )
+
+        time_col_a, time_col_b = st.columns(2)
+        with time_col_a:
+            start_year = _scenario_number_input(
+                "Start year", min_value=2025, max_value=2500,
+                key="start_year_widget", help="Calendar year in which the archive is first written.",
+            )
+        with time_col_b:
+            horizon = _scenario_number_input(
+                "Retention (years)", min_value=1, max_value=10_000,
+                key="horizon",
+                help="Number of charged storage years, including the start year.",
+            )
+
+        finance_col_a, finance_col_b = st.columns(2)
+        with finance_col_a:
+            retrieval = _scenario_number_input(
+                "Annual retrieval (%)", min_value=0.0, max_value=10_000.0,
+                step=0.25, key="retrieval", format=NUMBER_INPUT_FORMATS["retrieval"],
+                help="Expected share of the logical archive retrieved each year. 1% means reading 10 TB per year from a 1 PB archive.",
+            )
+        with finance_col_b:
+            discount = _scenario_number_input(
+                "Discount rate (%)",
+                step=0.25, key="discount",
+                help=(
+                    "Annual real discount rate for present-value results. "
+                    "Use 0% to count every future dollar at face value. "
+                    "Use a higher rate, such as 2-5%, if future costs should count less "
+                    "than costs paid near the start year."
+                ),
+            )
+
+        st.html('<h3 class="sidebar-section">Technologies <span>Unit costs</span></h3>')
+        with st.container(key="technology-list"):
+            for model, label, help_text in TECHNOLOGY_CONTROLS.values():
+                with st.container(key=f"technology-{model}", horizontal=True, vertical_alignment="center"):
+                    key = f"tech_{model}"
+                    st.checkbox(label, key=key, value=widget_defaults[key], help=help_text)
+                    st.html(
+                        f'<div class="technology-actions">{_modified_badge(hidden=True)}'
+                        f'{_edit_cost_button(model, label)}</div>',
+                        width="content",
                     )
-                    tech_amazon = st.checkbox(
-                        "Amazon S3", key="tech_amazon", value=widget_defaults["tech_amazon"],
-                        help="Amazon S3 Glacier Deep Archive.",
-                    )
-                    tech_tape = st.checkbox(
-                        "Tape", key="tech_tape", value=widget_defaults["tech_tape"],
-                        help="On-premise tape storage with periodic media replacement.",
-                    )
-                with tech_col_b:
-                    tech_azure = st.checkbox(
-                        "Azure Blob", key="tech_azure", value=widget_defaults["tech_azure"],
-                        help="Microsoft Azure Blob Storage Archive tier.",
-                    )
-                    tech_custom = st.checkbox(
-                        "Custom", key="tech_custom", value=widget_defaults["tech_custom"],
-                        help="User-defined storage cost model.",
-                    )
-    
-        with action_column:
-            with st.container(key="scenario-action-rail"):
-                # The mobile bottom bar; hidden on desktop, where the wide
-                # centered header button is the primary Calculate.
-                calculate_scenario = st.form_submit_button(
-                    "Calculate",
-                    type="primary",
-                    key="calculate_scenario",
-                    width="stretch",
-                )
-    
-# The panel and header Calculate join the sidebar's form. st.form cannot
-# wrap both containers (a form is a single block), so each local container
-# carries the same form id. This batches inputs without shared global state.
-# Cost-assumption rail and panel: slim vertical model tabs on the right
-# edge of the page (a bottom strip on phones). The tabs are pure-HTML radio
-# labels — opening, closing, and switching never trigger a script rerun, so
-# the buttons and charts stay untouched. All five model blocks stay mounted
-# and CSS shows only the checked one, so edits survive closing and switching.
-# Wide centered Calculate button in the top header: it stays visible while
-# the sidebar or a cost panel is open, so it works after either kind of edit.
-# (Hidden on phones, where the sheet bar and the panel bar cover the flows.)
-with _scenario_container("global-reset-btn"):
-    st.form_submit_button(
-        label=None,
-        key="global_reset",
-        icon=":material/restart_alt:",
-        help="Reset all inputs to the paper baseline",
-        on_click=_reset_widget_keys,
-        args=(WIDGET_KEYS,),
-    )
+
+        st.html('<h3 class="sidebar-section">Display</h3>')
+        chart_col_a, chart_col_b = st.columns([1.4, 1])
+        with chart_col_a:
+            if st.session_state.get("projection_end", widget_defaults["projection_end"]) < start_year:
+                st.session_state["projection_end"] = start_year
+            projection_end = _scenario_number_input(
+                "Outlook end year", min_value=2025, max_value=2500,
+                key="projection_end",
+                help="Final archive start year included in the start-year outlook chart.",
+            )
+        with chart_col_b:
+            st.html('<div class="log-scale-label">Log scale</div>')
+            log_scale = st.toggle(
+                label="Log scale",
+                label_visibility="collapsed",
+                key="log_scale",
+                value=widget_defaults["log_scale"],
+                help="Recommended when technologies differ by several orders of magnitude.",
+            )
+
+
+        with st.container(key="scenario-action-rail"):
+            calculate_scenario = st.form_submit_button(
+                "Calculate", type="primary", key="calculate_scenario", width="stretch",
+            )
+
 
 def _render_model_reset(model_key: str) -> None:
     with st.container(key=f"model-reset-{model_key}"):
@@ -1141,54 +994,28 @@ def _render_order_of_magnitude_steppers(widget_key: str) -> None:
         )
 
 
-with _scenario_container("calculate-anchor"):
-    calculate_header = st.form_submit_button(
-        "Calculate",
-        icon=":material/calculate:",
-        key="calculate_header",
-        type="primary",
-        width="stretch",
-    )
-
-with st.container(key="copy-link-anchor"):
-    st.button(
-        label=None,
-        key="copy_scenario_link",
-        icon=":material/link:",
-        help="Copy a link to the calculated scenario",
-    )
-_bind_copy_link_button("copy_scenario_link")
-# The tabs are a Streamlit radio: the frontend manages its checked state
-# instantly (no rerun \u2014 it is a form widget), the radio group enforces
-# exclusivity natively, and the CSS reads the checked input's value to open
-# the matching panel. "\u2715" is the closed state. (Raw HTML radios/details do
-# not work: Streamlit's page scripts suppress native form-control activation.)
-with _scenario_container("cost-rail"):
-    st.radio(
-        "Cost model",
-        options=["\u2715", "DNA", "Amazon", "Azure", "Tape", "Custom"],
-        key="cost_model_radio",
-        horizontal=False,
-        label_visibility="collapsed",
-    )
-
+# The radio and price fields share the form. Switching between models
+# changes only CSS visibility, preserving unsubmitted edits and chart state.
 with _scenario_container("cost-panel"):
-    st.markdown(
-        '<div class="cost-panel-header">'
-        '<div class="sidebar-kicker">Cost assumptions</div>'
-        '<div class="cost-panel-title cost-title-none">Cost assumptions</div>'
-        '<div class="cost-panel-title cost-title-dna">DNA cost assumptions</div>'
-        '<div class="cost-panel-title cost-title-amazon">Amazon Deep Archive assumptions</div>'
-        '<div class="cost-panel-title cost-title-azure">Azure Blob Archive assumptions</div>'
-        '<div class="cost-panel-title cost-title-tape">Tape on-premise assumptions</div>'
-        '<div class="cost-panel-title cost-title-custom">Custom storage assumptions</div>'
-        '<div class="cost-panel-summary cost-summary-dna"><span>Synthesis</span><span>Sequencing</span><span>Durability</span></div>'
-        '<div class="cost-panel-summary cost-summary-amazon"><span>Requests</span><span>Retrieval</span><span>Storage</span></div>'
-        '<div class="cost-panel-summary cost-summary-azure"><span>Operations</span><span>Retrieval</span><span>Archive tier</span></div>'
-        '<div class="cost-panel-summary cost-summary-tape"><span>Media</span><span>Hardware</span><span>Energy</span></div>'
-        '<div class="cost-panel-summary cost-summary-custom"><span>Write</span><span>Store</span><span>Retrieve</span></div>'
-        '</div>',
-        unsafe_allow_html=True,
+    st.html(
+        '<div class="cost-panel-header"><h2>Unit costs</h2>'
+        f'<button type="button" class="close-costs" aria-label="Close unit costs">{_icon("close")}</button></div>'
+    )
+    with st.container(key="cost-rail"):
+        st.radio(
+            "Cost model", options=["✕", "DNA", "Amazon", "Azure", "Tape", "Custom"],
+            key="cost_model_radio", horizontal=True, label_visibility="collapsed",
+        )
+    st.html(
+        '<div class="cost-title-dna">DNA storage</div>'
+        '<div class="cost-title-amazon">Amazon S3 Glacier Deep Archive</div>'
+        '<div class="cost-title-azure">Azure Blob Archive</div>'
+        '<div class="cost-title-tape">On-premise tape</div>'
+        '<div class="cost-title-custom">Custom storage</div>'
+    )
+    st.checkbox(
+        "Show advanced cost assumptions", key="show_advanced",
+        help="Edit price base years, media lifetimes and replacement intervals.",
     )
 
     with st.container(key="cost_model_dna"):
@@ -1419,9 +1246,6 @@ with _scenario_container("cost-panel"):
                 help="Years between complete rewrites. Use 0 for a service with no replacement writes.",
             )
 
-    # Phones: the panel carries its own Calculate bar (sticky at the sheet's
-    # bottom) so a cost change commits without closing the panel. Hidden on
-    # desktop, where the header button covers it.
     calculate_panel = st.form_submit_button(
         "Calculate",
         key="calculate_panel",
@@ -1441,13 +1265,24 @@ with _scenario_container("theme-auto-anchor"):
 
 submitted = calculate_header or calculate_scenario or calculate_panel
 
+submitted_result = None
 if submitted:
+    # Each submission needs a fresh client effect even when both the inputs
+    # and result match the previous one (Streamlit reuses identical HTML).
+    st.session_state["submission"] = st.session_state.get("submission", 0) + 1
     try:
         submitted_widgets = _snapshot_widgets()
         candidate = _scenario_from_widgets(submitted_widgets)
-        _cached_simulation(candidate)
+        submitted_result = _cached_simulation(candidate)
     except (KeyError, ValueError) as error:
-        st.error(f"{error} Your last calculated results are shown below.")
+        message = str(error).rstrip(".").replace("average_asset_size_mb", "Average asset size")
+        message = message.replace("archive_size_tb", "Archive size in TB").replace("custom_storage_name", "Display name")
+        # On phones the sidebar closes on any click outside it. Keep the
+        # warning inside that sheet so dismissing it leaves the form open.
+        error_host = st.sidebar if calculate_scenario else st
+        with error_host.container(key="scenario-error"):
+            st.error(f"{message[0].upper()}{message[1:]}. Showing the last calculation.")
+            st.html(f'<button class="dismiss-error" type="button" aria-label="Dismiss error">{_icon("close")}</button>')
     else:
         st.session_state["committed_widgets"] = submitted_widgets
         params = candidate.to_query_params()
@@ -1459,14 +1294,9 @@ if submitted:
             }
         )
         st.query_params.from_dict(params)
-        st.session_state["close_sidebar_on_mobile"] = True
 
 committed_widgets = st.session_state["committed_widgets"]
-_bind_form_controls(committed_widgets)
-
-# Close the mobile input sheet after a successful calculation.
-if st.session_state.pop("close_sidebar_on_mobile", False):
-    st.iframe(_SIDEBAR_CLOSE_JS, width=1, height=1)
+_bind_form_controls(committed_widgets, close_editors=submitted_result is not None)
 
 # All graphs render from the last calculated inputs; widget edits live inside
 # the form and do not rerun the script, so the graphs only change when a
@@ -1482,7 +1312,7 @@ if not scenario.technologies:
 projection_end = int(committed_widgets["projection_end"])
 log_scale = bool(committed_widgets["log_scale"])
 
-result = _cached_simulation(scenario)
+result = submitted_result if submitted_result is not None else _cached_simulation(scenario)
 dna_curve_end = max(
     scenario.dna_cost_base_year,
     min(2500, scenario.start_year + scenario.horizon_years - 1),
@@ -1491,73 +1321,14 @@ use_present_value = scenario.discount_rate_percent > 0
 value_column = "present_value_usd" if use_present_value else "total_cost_usd"
 chart_palette = palette_for(theme)
 
-st.markdown('<div class="page-kicker">Archival storage economics</div>', unsafe_allow_html=True)
-st.title("DNA Storage Cost Explorer")
-st.markdown(
-    '<p class="page-deck">Compare the long-run cost of DNA, cloud archive, tape, and custom storage '
-    'under one consistent workload.</p>',
-    unsafe_allow_html=True,
-)
-st.markdown(
-    f"""
-    <div class="model-strip">
-        <span class="model-item"><strong>Model v{result.metadata['model_version']}</strong></span>
-        <span class="model-item">{result.metadata['currency']}</span>
-        <span class="model-item">Reviewed {result.metadata['last_reviewed']}</span>
-        <span class="model-item">{result.metadata['disclaimer']}</span>
-        <span class="model-item"><a href="https://doi.org/10.48550/arXiv.2608.26342" target="_blank" rel="noopener">Paper / About</a></span>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-totals = result.totals.sort_values(value_column)
-cheapest = totals.iloc[0]
-cheapest_name = str(cheapest["technology"])
-cheapest_label = cheapest_name if len(cheapest_name) <= 26 else f"{cheapest_name[:25]}..."
-dna_rows = totals[totals["technology"] == "DNA"]
-dna_total = float(dna_rows.iloc[0][value_column]) if not dna_rows.empty else None
-period_end = scenario.start_year + scenario.horizon_years - 1
-cost_basis = "Present value" if use_present_value else "Undiscounted"
-scale_label = "Log scale" if log_scale else "Linear scale"
-st.markdown(
-    f"""
-    <div class="scenario-bar">
-        <span class="scenario-label">Active scenario</span>
-        <span><strong>{scenario.start_year}-{period_end}</strong> archive period</span>
-        <span><strong>{len(scenario.technologies)}</strong> technologies</span>
-        <span>{cost_basis}</span>
-        <span>{scale_label}</span>
-        <span class="pending-notice" role="status" aria-live="polite"></span>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+# Sidebar badges follow live form edits. Cards describe the last calculation.
+modified_models = {
+    model for model, keys in MODEL_WIDGET_KEYS.items()
+    if any(committed_widgets[key] != baseline_widgets[key] for key in keys)
+}
+_comparison_summary(scenario, result.totals, value_column, modified_models)
 
-metric_columns = st.columns(4)
-metric_columns[0].metric("Archive", f"{_archive_size_label(scenario.archive_size_tb)} TB")
-metric_columns[1].metric(
-    "Data objects",
-    _quantity(scenario.number_of_assets),
-    help=f"{scenario.number_of_assets:,.0f} total data objects",
-)
-metric_columns[2].metric(
-    f"Lowest: {cheapest_label}",
-    _money(float(cheapest[value_column])),
-    help=f"Lowest lifecycle cost: {cheapest_name}",
-)
-if dna_total is None:
-    metric_columns[3].metric("Annual retrieval", f"{scenario.annual_retrieval_percent:,.2f}%")
-else:
-    lowest_cost = float(cheapest[value_column])
-    if lowest_cost > 0:
-        ratio = dna_total / lowest_cost
-        metric_columns[3].metric(
-            "DNA lifecycle cost", _money(dna_total), f"{format_display_number(ratio)}x lowest", delta_color="off"
-        )
-    else:
-        metric_columns[3].metric("DNA lifecycle cost", _money(dna_total))
 
-st.markdown('<div class="workspace-kicker">Analysis workspace</div>', unsafe_allow_html=True)
 def _remember_chart_option(key: str) -> None:
     st.session_state[f"saved_{key}"] = st.session_state[key]
 
@@ -1571,15 +1342,15 @@ def _render_analysis() -> None:
     @st.fragment
     def render_lifecycle():
         with st.container():
+            scale = "logarithmic" if log_scale else "linear"
             _section_intro(
-                "Lifecycle comparison",
-                "Cumulative lifecycle cost for one archive opened in the selected start year. "
-                "Each line includes initial and replacement writes, storage or operation, and expected retrieval.",
+                "Cumulative lifecycle cost",
+                f"Writing, retrieval, storage and media replacement on a {scale} scale.",
             )
             show_uncertainty = (
                 "DNA" in scenario.technologies
                 and st.checkbox(
-                    "Show DNA uncertainty band",
+                    "DNA uncertainty band",
                     key="show_uncertainty_band",
                     value=st.session_state.get("saved_show_uncertainty_band", False),
                     on_change=_remember_chart_option,
@@ -1603,17 +1374,14 @@ def _render_analysis() -> None:
                 dna_uncertainty=dna_uncertainty,
                 crossovers=lifecycle_crossovers,
             )
-            _render_chart(
-                lifecycle_figure,
-                key="chart_lifecycle",
-                filename="dna-storage-lifecycle",
-            )
-            _chart_downloads(
-                "lifecycle",
-                result.yearly,
-                "dna-storage-lifecycle",
-                "chart_lifecycle",
-            )
+            _render_chart(lifecycle_figure, key="lifecycle")
+            if log_scale and (result.totals[value_column] == 0).any():
+                st.caption("A log scale cannot show zero costs. Switch off Log scale in Inputs to see them.")
+            _chart_downloads("lifecycle", result.yearly)
+
+    @st.fragment
+    def render_breakdown():
+        with st.container():
             st.markdown(
                 """
                 <div class="chart-divider">
@@ -1624,20 +1392,11 @@ def _render_analysis() -> None:
                 unsafe_allow_html=True,
             )
             breakdown_figure = breakdown_chart(result, log_scale, theme=theme)
-            _render_chart(
-                breakdown_figure,
-                key="chart_breakdown",
-                filename="dna-storage-cost-components",
-            )
+            _render_chart(breakdown_figure, key="breakdown")
             breakdown_columns = ["technology", *[component for component in (
                 "write_cost_usd", "read_cost_usd", "maintenance_cost_usd", "total_cost_usd"
             )]]
-            _chart_downloads(
-                "breakdown",
-                result.totals[breakdown_columns],
-                "dna-storage-cost-components",
-                "chart_breakdown",
-            )
+            _chart_downloads("breakdown", result.totals[breakdown_columns])
 
     @st.fragment
     def render_outlook():
@@ -1645,25 +1404,15 @@ def _render_analysis() -> None:
             projection = _cached_projection(scenario, projection_end)
             _section_intro(
                 "Start-year sensitivity",
-                "The same archive workload and retention horizon are recalculated for every possible storage "
-                "start year. A crossover is the first start year for which DNA's lifecycle cost is no greater "
-                "than the comparison technology.",
+                "How much would the same archive cost if you started in a different year? "
+                "Each point includes the full retention period.",
             )
             crossovers = find_crossover_years(projection)
             projection_figure = projection_chart(
                 projection, use_present_value, log_scale, theme=theme, crossovers=crossovers,
             )
-            _render_chart(
-                projection_figure,
-                key="chart_projection",
-                filename="dna-storage-start-year-outlook",
-            )
-            _chart_downloads(
-                "projection",
-                projection,
-                "dna-storage-start-year-outlook",
-                "chart_projection",
-            )
+            _render_chart(projection_figure, key="projection")
+            _chart_downloads("projection", projection)
             st.markdown(
                 """
                 <div class="chart-divider">
@@ -1694,9 +1443,8 @@ def _render_analysis() -> None:
             dna_costs = _cached_dna_costs(scenario, dna_curve_end)
             _section_intro(
                 "DNA unit economics",
-                f"Both curves begin with the editable {scenario.dna_cost_base_year} unit costs and apply the "
-                f"selected annual decline rates through {dna_curve_end}. They are unit-cost assumptions, "
-                "not lifecycle totals.",
+                f"Cost to write or read one logical MB, using the {scenario.dna_cost_base_year} prices "
+                f"and annual declines through {dna_curve_end}.",
             )
             show_history = st.checkbox(
                 "Show historical context",
@@ -1724,11 +1472,7 @@ def _render_analysis() -> None:
                     theme=theme,
                     history=synthesis_history,
                 )
-                _render_chart(
-                    synthesis_figure,
-                    key="chart_dna_synthesis",
-                    filename="dna-synthesis-cost-trajectory",
-                )
+                _render_chart(synthesis_figure, key="dna_synthesis")
                 st.caption(
                     "Modeled cost to synthesize enough DNA bases for 1 MB of logical data. "
                     "Redundancy, indexing, and coding overhead are not added here. The dotted "
@@ -1736,12 +1480,7 @@ def _render_analysis() -> None:
                     "synthesis price series exists the way NHGRI's sequencing table does."
                 )
                 synthesis_data = dna_costs[["year", "synthesis_cost_usd_per_mb"]]
-                _chart_downloads(
-                    "dna_synthesis",
-                    synthesis_data,
-                    "dna-synthesis-cost-trajectory",
-                    "chart_dna_synthesis",
-                )
+                _chart_downloads("dna_synthesis", synthesis_data)
             with chart_columns[1]:
                 sequencing_title = "DNA sequencing cost trajectory"
                 sequencing_figure = dna_unit_cost_chart(
@@ -1753,11 +1492,7 @@ def _render_analysis() -> None:
                     theme=theme,
                     observed=observed_sequencing,
                 )
-                _render_chart(
-                    sequencing_figure,
-                    key="chart_dna_sequencing",
-                    filename="dna-sequencing-cost-trajectory",
-                )
+                _render_chart(sequencing_figure, key="dna_sequencing")
                 st.caption(
                     "Modeled cost to sequence and retrieve 1 MB of logical data. "
                     "It is applied to the share of the archive retrieved each year. Observed "
@@ -1766,12 +1501,7 @@ def _render_analysis() -> None:
                     "inflation- or PPP-adjusted."
                 )
                 sequencing_data = dna_costs[["year", "sequencing_cost_usd_per_mb"]]
-                _chart_downloads(
-                    "dna_sequencing",
-                    sequencing_data,
-                    "dna-sequencing-cost-trajectory",
-                    "chart_dna_sequencing",
-                )
+                _chart_downloads("dna_sequencing", sequencing_data)
 
     @st.fragment
     def render_sensitivity():
@@ -1780,8 +1510,8 @@ def _render_analysis() -> None:
             if "DNA" in scenario.technologies and comparisons:
                 _section_intro(
                     "DNA cost advantage",
-                    "Comparison cost minus DNA cost over the archive lifetime. Positive means DNA costs less; "
-                    "negative means DNA costs more. Shared workload changes apply to both models.",
+                    "Positive values show how much DNA saves over the archive lifetime. "
+                    "Negative values show how much more it costs.",
                 )
                 driver_specs = {spec.field: spec for spec in DNA_SENSITIVITY_PARAMETERS}
                 driver_fields = list(driver_specs)
@@ -1894,7 +1624,7 @@ def _render_analysis() -> None:
                             "model or a market-price forecast."
                         )
                         st.html(f'<p class="viability-explanation">{html.escape(explanation)}</p>')
-                    _render_chart(viability_chart(viability, theme), key="chart_viability", filename="dna-cost-advantage")
+                    _render_chart(viability_chart(viability, theme), key="viability")
                     if not viability.crossings:
                         if (viability.curve["gain_usd"] == 0).all():
                             st.caption("Equal cost throughout the sampled range.")
@@ -1904,8 +1634,11 @@ def _render_analysis() -> None:
                             st.caption("No break-even crossing in the sampled range.")
                     if viability.curve["gain_usd"].isna().any():
                         st.caption("Gaps indicate assumptions outside the model's numeric range.")
-                    _chart_downloads("viability", viability.curve, "dna-cost-advantage", "chart_viability")
+                    _chart_downloads("viability", viability.curve)
 
+    @st.fragment
+    def render_breakeven_and_sensitivity():
+        with st.container():
             _section_intro(
                 "Synthesis price needed to break even",
                 f"Maximum synthesis price in {scenario.dna_cost_base_year} at which DNA matches each "
@@ -1925,11 +1658,7 @@ def _render_analysis() -> None:
                     breakeven_figure = breakeven_chart(
                         breakeven_frame, scenario.dna_synthesis_cost_per_mb, theme=theme
                     )
-                    _render_chart(
-                        breakeven_figure,
-                        key="chart_breakeven",
-                        filename="dna-synthesis-breakeven",
-                    )
+                    _render_chart(breakeven_figure, key="breakeven")
                     st.caption(
                         "Not reachable means DNA retrieval alone exceeds the alternative's total cost, "
                         "even with free synthesis. The preservation archive example uses 0.001% annual retrieval."
@@ -1951,7 +1680,7 @@ def _render_analysis() -> None:
                                 return "Already cheaper (free synthesis)"
                             headroom = breakeven / scenario.dna_synthesis_cost_per_mb
                             return f"Already cheaper ({format_display_number(headroom)}x headroom)"
-                        return "At parity today"
+                        return "At parity"
 
                     breakeven_rows = [
                         [
@@ -1962,15 +1691,10 @@ def _render_analysis() -> None:
                         for _, row in breakeven_frame.iterrows()
                     ]
                     _themed_table(
-                        ["Comparison", "Break-even synthesis cost", "Today vs. break-even"],
+                        ["Comparison", "Break-even synthesis cost", f"{scenario.dna_cost_base_year} price vs. break-even"],
                         breakeven_rows,
                     )
-                    _chart_downloads(
-                        "breakeven",
-                        breakeven_frame,
-                        "dna-synthesis-breakeven",
-                        "chart_breakeven",
-                    )
+                    _chart_downloads("breakeven", breakeven_frame)
 
                 st.markdown(
                     """
@@ -1994,23 +1718,14 @@ def _render_analysis() -> None:
                         + ", ".join(unavailable["parameter"]) + ". Other results remain available."
                     )
                 sensitivity_figure = sensitivity_chart(sensitivity_frame, use_present_value, theme=theme)
-                _render_chart(
-                    sensitivity_figure,
-                    key="chart_sensitivity",
-                    filename="dna-cost-sensitivity",
-                )
+                _render_chart(sensitivity_figure, key="sensitivity")
                 st.caption(
                     "The dotted line marks DNA's cost at your actual inputs. A bar with no visible width "
                     "means that input has no effect on DNA's cost in this scenario — average asset size, "
                     "for example, never enters DNA's own cost formula. Hover a bar for the exact low/high "
                     "values and resulting costs."
                 )
-                _chart_downloads(
-                    "sensitivity",
-                    sensitivity_frame,
-                    "dna-cost-sensitivity",
-                    "chart_sensitivity",
-                )
+                _chart_downloads("sensitivity", sensitivity_frame)
 
     @st.fragment
     def render_assumptions():
@@ -2018,21 +1733,26 @@ def _render_analysis() -> None:
             assumptions = load_assumptions()
             _section_intro(
                 "Assumptions and scope",
-                "A concise record of the active scenario, included cost categories, and source references.",
+                "These inputs reflect the last calculation. Use the pencil on a cost card to change prices and annual declines.",
             )
             contract = pd.DataFrame(
                 [
-                    ("Archive period", f"{scenario.start_year}-{scenario.start_year + scenario.horizon_years - 1}"),
-                    ("Annual retrieval", f"{scenario.annual_assets_retrieved:,.2f} assets ({scenario.annual_retrieval_percent:,.2f}%)"),
-                    ("Discounting", f"{scenario.discount_rate_percent:,.2f}% real; present value at storage start"),
+                    ("Archive period", f"{scenario.start_year}–{scenario.start_year + scenario.horizon_years - 1}"),
+                    ("Archive size", f"{scenario.archive_size_tb:,.6g} TB"),
+                    ("Average asset size", f"{scenario.average_asset_size_mb:,.6g} MB"),
+                    ("Annual retrieval", f"{scenario.annual_assets_retrieved:,.6g} assets ({scenario.annual_retrieval_percent:,.6g}%)"),
+                    ("Discounting", f"{scenario.discount_rate_percent:,.6g}% real, valued at the start of storage"),
+                    ("Model", f"Version {result.metadata['model_version']} · Reviewed {result.metadata['last_reviewed']}"),
                     ("Currency", result.metadata["currency"]),
                     (
                         "DNA synthesis baseline",
-                        f"${scenario.dna_synthesis_cost_per_mb:,.6g}/MB in {scenario.dna_cost_base_year}",
+                        f"${scenario.dna_synthesis_cost_per_mb:,.6g}/MB in {scenario.dna_cost_base_year}, "
+                        f"declining {scenario.synthesis_decline_percent:,.6g}% per year",
                     ),
                     (
                         "DNA sequencing baseline",
-                        f"${scenario.dna_sequencing_cost_per_mb:,.6g}/MB in {scenario.dna_cost_base_year}",
+                        f"${scenario.dna_sequencing_cost_per_mb:,.6g}/MB in {scenario.dna_cost_base_year}, "
+                        f"declining {scenario.sequencing_decline_percent:,.6g}% per year",
                     ),
                     (
                         "Amazon baseline",
@@ -2053,13 +1773,22 @@ def _render_analysis() -> None:
                         f"${scenario.tape_energy_usd_per_tb_year:,.6g}/TB/year energy "
                         f"in {scenario.tape_price_base_year}",
                     ),
-                    ("Horizon convention", result.metadata["horizon_convention"]),
+                    ("Media lifetimes", f"DNA {scenario.dna_durability_years:,} years, tape {scenario.tape_durability_years:,} years"),
+                    ("Retention", "The start year counts as the first storage year."),
                 ],
                 columns=["Item", "Value"],
             )
             contract_column, context_column = st.columns([1.45, 1], gap="large")
             with contract_column:
-                st.subheader("Scenario contract")
+                if "Custom storage" in scenario.technologies:
+                    contract.loc[len(contract)] = [
+                        scenario.custom_storage_name,
+                        f"Write ${scenario.custom_write_cost_per_tb:,.6g}/TB + ${scenario.custom_write_cost_per_asset:,.6g}/asset. "
+                        f"Store ${scenario.custom_storage_cost_per_tb_year:,.6g}/TB/year. "
+                        f"Retrieve ${scenario.custom_retrieval_cost_per_tb:,.6g}/TB + ${scenario.custom_retrieval_cost_per_asset:,.6g}/asset. "
+                        f"Prices start in {scenario.custom_cost_base_year} and decline {scenario.custom_decline_percent:g}% per year.",
+                    ]
+                st.subheader("Calculated inputs")
                 _themed_table(
                     list(contract.columns),
                     [list(row) for row in contract.itertuples(index=False)],
@@ -2067,10 +1796,10 @@ def _render_analysis() -> None:
             with context_column:
                 st.subheader("Cost scope")
                 st.write(
-                    "Included: DNA synthesis and sequencing, cloud write/retrieval/storage charges, "
-                    "tape media/hardware/energy assumptions, and the selected custom capacity/request charges. "
-                    "Excluded: labor, cloud egress, taxes, retrieval latency, minimum-storage penalties, "
-                    "facilities, and unmodeled migrations."
+                    "The model includes DNA synthesis and sequencing, cloud requests, retrieval and storage, "
+                    "tape media, hardware and energy, and any custom charges you enter. It excludes labor, "
+                    "cloud egress, taxes, retrieval latency, minimum-storage penalties, facilities and migrations "
+                    "beyond modeled replacements."
                 )
                 st.subheader("Sources")
                 for source in assumptions["sources"].values():
@@ -2081,30 +1810,35 @@ def _render_analysis() -> None:
         with st.container():
             _section_intro(
                 "About this explorer",
-                "An interactive implementation of a DNA storage cost model for comparing long-run archival "
-                "economics across DNA, cloud archive, tape, and user-defined storage systems.",
+                "Compare the lifetime cost of storing the same archive with DNA, tape, cloud services or your own technology.",
             )
             about_column, paper_column = st.columns([1.25, 1], gap="large")
             with about_column:
-                st.subheader("Purpose")
+                st.subheader("Try a scenario")
                 st.write(
-                    "The explorer turns the model assumptions into adjustable controls, then recalculates "
-                    "lifecycle cost, start-year sensitivity, and DNA unit-cost trajectories for the selected "
-                    "archive workload."
+                    "Start with an example or set the archive size, retention period and retrieval rate in Inputs. "
+                    "Select the technologies to compare. For a service of your own, select Custom and choose "
+                    "Edit beside it to enter your rates."
+                )
+                st.write(
+                    "Choose Update charts to apply your changes. Copy link shares the last calculated inputs. "
+                    "The Start-year outlook shows when DNA could match each alternative. "
+                    "Sensitivity shows which assumptions would have to change to reach that point."
                 )
                 st.subheader("Model boundary")
                 st.write(
-                    "The results are scenario estimates, not procurement quotes. They use the visible inputs "
-                    "and listed assumptions, and exclude operational details such as labor, taxes, cloud egress, "
-                    "retrieval latency, and migration execution risk."
+                    "These estimates depend on your workload and assumed price declines. Actual prices may "
+                    "differ. The model excludes labor, taxes, cloud egress, retrieval latency and migration risk."
                 )
             with paper_column:
                 st.subheader("Reference paper")
                 st.markdown(
-                    "[DNA Storage Cost Model](https://doi.org/10.48550/arXiv.2608.26342)"
+                    "[An Economic Analysis of DNA-based Data Storage Systems](https://doi.org/10.48550/arXiv.2608.26342)  \n"
+                    "Alex El-Shaikh, Bernhard Seeger and Thomas Heinis"
                 )
                 st.write(
-                    "Use the linked paper as the source reference for the model framing and baseline assumptions."
+                    "The linked preprint predates the revised DNA price fits. "
+                    "See Assumptions for the inputs used in this calculation."
                 )
                 st.subheader("Contact")
                 st.markdown("[alex@el-shaikh.com](mailto:alex@el-shaikh.com)")
@@ -2113,12 +1847,14 @@ def _render_analysis() -> None:
     # Native client-side tabs retain their graphs. Controls rerun only their view.
     with overview_tab:
         render_lifecycle()
+        render_breakdown()
     with outlook_tab:
         render_outlook()
     with dna_cost_tab:
         render_unit_costs()
     with sensitivity_tab:
         render_sensitivity()
+        render_breakeven_and_sensitivity()
     with assumptions_tab:
         render_assumptions()
     with about_tab:
@@ -2126,3 +1862,8 @@ def _render_analysis() -> None:
 
 
 _render_analysis()
+
+st.html(
+    f'<footer class="model-note">Model v{result.metadata["model_version"]} · '
+    'Scenario estimates in USD. Future prices depend on the assumed decline rates.</footer>'
+)

@@ -13,28 +13,29 @@ from .viability import ViabilityResult
 PALETTES = {
     "light": {
         "technology_colors": {
-            "DNA": "#bd4b38",
-            "Amazon Deep Archive": "#2067b0",
-            "Azure Blob Archive": "#2e8f5f",
-            "Tape On-premise": "#7558b0",
-            "Custom storage": "#75852e",
+            "DNA": "#4f59db",
+            "Amazon Deep Archive": "#e38426",
+            "Azure Blob Archive": "#0a99aa",
+            "Tape On-premise": "#11916c",
+            "Custom storage": "#b24c93",
         },
         "component_colors": {
-            "write_cost_usd": "#bd4b38",
-            "read_cost_usd": "#2067b0",
-            "maintenance_cost_usd": "#d19b2a",
+            "write_cost_usd": "#4f59db",
+            "read_cost_usd": "#0a99aa",
+            "maintenance_cost_usd": "#e38426",
         },
-        "unit_cost_colors": {"synthesis": "#bd4b38", "sequencing": "#2067b0"},
+        "unit_cost_colors": {"synthesis": "#4f59db", "sequencing": "#0a99aa"},
+        "gain_colors": {"positive": "#11916c", "negative": "#c94963"},
         "figure": {
-            "font_color": "#34413d",
-            "title_color": "#18211f",
+            "font_color": "#334155",
+            "title_color": "#19243a",
             "plot_bgcolor": "#ffffff",
-            "legend_font_color": "#475650",
-            "axis_line": "#cbd3cf",
-            "tick_color": "#64706c",
-            "axis_title_color": "#475650",
-            "grid_color": "#e9edeb",
-            "hover_bgcolor": "#18211f",
+            "legend_font_color": "#3d4960",
+            "axis_line": "#cbd5e1",
+            "tick_color": "#58677e",
+            "axis_title_color": "#43516a",
+            "grid_color": "#e6ebf2",
+            "hover_bgcolor": "#19243a",
             "hover_font_color": "#ffffff",
         },
         "export": {
@@ -46,29 +47,30 @@ PALETTES = {
     },
     "dark": {
         "technology_colors": {
-            "DNA": "#d06a4e",
-            "Amazon Deep Archive": "#3a92c9",
-            "Azure Blob Archive": "#42ab72",
-            "Tape On-premise": "#8f78d6",
-            "Custom storage": "#8b9c38",
+            "DNA": "#969fff",
+            "Amazon Deep Archive": "#ffb565",
+            "Azure Blob Archive": "#47cede",
+            "Tape On-premise": "#47d4a9",
+            "Custom storage": "#ee8bcd",
         },
         "component_colors": {
-            "write_cost_usd": "#d06a4e",
-            "read_cost_usd": "#3a92c9",
-            "maintenance_cost_usd": "#ae821f",
+            "write_cost_usd": "#969fff",
+            "read_cost_usd": "#47cede",
+            "maintenance_cost_usd": "#ffb565",
         },
-        "unit_cost_colors": {"synthesis": "#d06a4e", "sequencing": "#3a92c9"},
+        "unit_cost_colors": {"synthesis": "#969fff", "sequencing": "#47cede"},
+        "gain_colors": {"positive": "#47d4a9", "negative": "#ff879e"},
         "figure": {
-            "font_color": "#b7c4c0",
-            "title_color": "#e7edeb",
+            "font_color": "#d0d9e8",
+            "title_color": "#f0f4fc",
             "plot_bgcolor": "#17191d",
-            "legend_font_color": "#b7c4c0",
-            "axis_line": "#38464a",
-            "tick_color": "#93a19d",
-            "axis_title_color": "#b7c4c0",
-            "grid_color": "#30343c",
-            "hover_bgcolor": "#0b1112",
-            "hover_font_color": "#e7edeb",
+            "legend_font_color": "#c8d3e2",
+            "axis_line": "#445166",
+            "tick_color": "#a7b3c7",
+            "axis_title_color": "#c8d3e2",
+            "grid_color": "#2f3642",
+            "hover_bgcolor": "#283246",
+            "hover_font_color": "#f0f4fc",
         },
         "export": {
             "facecolor": "#171f20",
@@ -79,6 +81,7 @@ PALETTES = {
     },
 }
 DEFAULT_THEME = "light"
+_CHART_FONT = "Inter, Segoe UI, sans-serif"
 # Backward-compatible aliases for the light theme.
 COLORS = PALETTES["light"]["technology_colors"]
 COMPONENT_COLORS = PALETTES["light"]["component_colors"]
@@ -312,7 +315,7 @@ def _add_crossover_markers(
         "Amazon Deep Archive": "Amazon", "Azure Blob Archive": "Azure",
         "Tape On-premise": "Tape", "Custom storage": "Custom",
     }
-    surface = palette_for(theme)["figure"]["plot_bgcolor"]
+    colors = palette_for(theme)["figure"]
     for index, (technology, year) in enumerate(
         (technology, year) for technology, year in crossovers.items() if year is not None
     ):
@@ -328,7 +331,8 @@ def _add_crossover_markers(
             x=year, y=1.0 - 0.08 * index, yref="paper",
             text=f"DNA \u2264 {escape(name)}: {year}",
             hovertext=f"DNA \u2264 {escape(technology)}: {year}",
-            showarrow=False, font={"color": color, "size": 11}, bgcolor=surface,
+            showarrow=False, font={"color": colors["font_color"], "size": 12},
+            bgcolor=colors["plot_bgcolor"], borderpad=3,
             xanchor="right" if on_right else "left", xshift=-6 if on_right else 6,
         )
 
@@ -353,7 +357,7 @@ def lifecycle_chart(
             go.Scatter(
                 x=band_years,
                 y=band_values,
-                name="DNA P10-P90 (decline-rate uncertainty)",
+                name="DNA P10–P90",
                 fill="toself",
                 fillcolor=dna_color + "26",
                 line={"color": "rgba(0,0,0,0)"},
@@ -371,7 +375,7 @@ def lifecycle_chart(
                 name=technology,
                 legendgroup=technology,
                 mode="lines",
-                line={"color": color, "width": 3},
+                line={"color": color, "width": 2.5},
                 hovertemplate="%{x}<br>%{y:$,.3s}<extra>%{fullData.name}</extra>",
             )
         )
@@ -384,9 +388,7 @@ def lifecycle_chart(
         xaxis_title="Calendar year",
         yaxis_title="Present value (USD)" if use_present_value else "Cumulative cost (USD)",
         yaxis_type="log" if log_scale else "linear",
-        legend={"orientation": "h", "y": 1.12, "x": 0, "groupclick": "togglegroup"},
         hovermode="x unified",
-        margin={"l": 12, "r": 12, "t": 88, "b": 12},
         height=460,
     )
     _apply_cost_axis_format(figure)
@@ -434,10 +436,9 @@ def breakdown_chart(result: SimulationResult, log_scale: bool, theme: str = DEFA
         yaxis_title="Lifecycle cost (USD)",
         yaxis_type="log" if log_scale else "linear",
         barmode="stack",
-        bargap=0.18,
-        legend={"orientation": "h", "y": 1.12, "x": 0, "groupclick": "togglegroup"},
+        bargap=0.32,
+        barcornerradius=4,
         hovermode="x unified",
-        margin={"l": 12, "r": 12, "t": 88, "b": 12},
         height=430,
     )
     _apply_cost_axis_format(figure)
@@ -461,7 +462,7 @@ def projection_chart(
                 name=technology,
                 legendgroup=technology,
                 mode="lines",
-                line={"color": color, "width": 3},
+                line={"color": color, "width": 2.5},
                 hovertemplate="Start %{x}<br>%{y:$,.3s}<extra>%{fullData.name}</extra>",
             )
         )
@@ -474,9 +475,7 @@ def projection_chart(
         xaxis_title="Storage deployment year",
         yaxis_title="Present value (USD)" if use_present_value else "Lifecycle cost (USD)",
         yaxis_type="log" if log_scale else "linear",
-        legend={"orientation": "h", "y": 1.12, "x": 0},
         hovermode="x unified",
-        margin={"l": 12, "r": 12, "t": 88, "b": 12},
         height=500,
     )
     _apply_cost_axis_format(figure)
@@ -490,54 +489,57 @@ def style_figure(figure: go.Figure, theme: str = DEFAULT_THEME) -> go.Figure:
     technology_colors = palette["technology_colors"]
     if figure.layout.showlegend is not False:
         figure.update_layout(
-            legend={"y": -0.22, "yanchor": "top"},
-            margin={"t": 54, "b": 108},
+            legend={
+                "orientation": "h", "groupclick": "togglegroup",
+                "x": 0.5, "xanchor": "center", "y": -0.22, "yanchor": "top",
+                "font": {"size": 13, "color": colors["legend_font_color"]},
+            },
+            margin={"l": 12, "r": 12, "t": 54, "b": 108},
         )
+    # Assign directly: update_layout would merge the full default template
+    # into the JSON sent for every chart, including many unused trace types.
+    figure.layout.template = {"layout": {"hovermode": "closest"}}
     figure.update_layout(
-        template="plotly_white",
         font={
-            "family": "Segoe UI, Arial, sans-serif",
-            "size": 15,
+            "family": _CHART_FONT,
+            "size": 13,
             "color": colors["font_color"],
         },
         title={"x": 0.5, "xanchor": "center"},
-        title_font={"size": 19, "color": colors["title_color"]},
+        title_font={"size": 18, "weight": 600, "color": colors["title_color"]},
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor=colors["plot_bgcolor"],
         colorway=list(technology_colors.values()),
         hoverlabel={
             "bgcolor": colors["hover_bgcolor"],
             "bordercolor": colors["hover_bgcolor"],
-            "font": {"color": colors["hover_font_color"], "family": "Aptos, Segoe UI, Arial, sans-serif"},
+            "font": {"color": colors["hover_font_color"], "family": _CHART_FONT, "size": 13},
+            "namelength": 24,
         },
         # Wider hover pick-up radius, so thin lines are easy to hit on touch.
         hoverdistance=20,
-        legend={"font": {"size": 14, "color": colors["legend_font_color"]}},
     )
-    figure.update_xaxes(
-        showgrid=False,
+    axis_style = dict(
         linecolor=colors["axis_line"],
         tickcolor=colors["axis_line"],
-        ticks="outside",
-        tickfont={"color": colors["tick_color"]},
-        title_font={"color": colors["axis_title_color"], "size": 15},
+        tickfont={"color": colors["tick_color"], "size": 13},
+        title_font={"color": colors["axis_title_color"], "size": 14},
+        title_standoff=10,
         automargin=True,
         zeroline=False,
+    )
+    figure.update_xaxes(
+        **axis_style,
+        showgrid=False,
+        ticks="outside",
+        ticklen=4,
         # Soft themed crosshair on x-unified hover.
         spikecolor=colors["axis_line"],
         spikethickness=1,
         spikedash="dot",
         spikemode="across",
     )
-    figure.update_yaxes(
-        gridcolor=colors["grid_color"],
-        linecolor=colors["axis_line"],
-        tickcolor=colors["axis_line"],
-        tickfont={"color": colors["tick_color"]},
-        title_font={"color": colors["axis_title_color"], "size": 15},
-        automargin=True,
-        zeroline=False,
-    )
+    figure.update_yaxes(**axis_style, gridcolor=colors["grid_color"], ticklabelstandoff=4)
     return figure
 
 
@@ -589,7 +591,7 @@ def dna_unit_cost_chart(
             y=costs[value_column],
             name="Your scenario",
             mode="lines",
-            line={"color": color, "width": 3},
+            line={"color": color, "width": 2.5},
             fill="tozeroy" if not use_log else None,
             fillcolor=color + "26" if not use_log else None,
             hovertemplate="%{x}<br>%{y:$,.4g} per MB<extra>Your scenario</extra>",
@@ -602,7 +604,6 @@ def dna_unit_cost_chart(
         xaxis_title="Calendar year",
         yaxis_title="USD per MB",
         yaxis_type="log" if use_log else "linear",
-        legend={"orientation": "h", "y": 1.14, "x": 0},
         margin={"l": 12, "r": 12, "t": 70, "b": 12},
         height=390,
         showlegend=show_context,
@@ -657,7 +658,7 @@ def sensitivity_chart(
         )
     )
     figure.add_vline(
-        x=baseline, line={"color": palette["figure"]["axis_line"], "width": 1.5, "dash": "dot"}
+        x=baseline, line={"color": palette["figure"]["tick_color"], "width": 1.5, "dash": "dot"}
     )
     tickvals, axis_range = _linear_ticks(float(lows.min()), float(highs.max()), False)
     if tickvals:
@@ -667,6 +668,8 @@ def sensitivity_chart(
     figure.update_layout(
         title="What drives DNA's lifecycle cost",
         xaxis_title="Present value (USD)" if use_present_value else "Lifecycle cost (USD)",
+        barcornerradius=4,
+        bargap=0.32,
         margin={"l": 12, "r": 12, "t": 70, "b": 12},
         height=120 + 34 * len(ordered),
         showlegend=False,
@@ -676,6 +679,7 @@ def sensitivity_chart(
 
 def viability_chart(result: ViabilityResult, theme: str = DEFAULT_THEME) -> go.Figure:
     palette = palette_for(theme)["figure"]
+    gain_colors = palette_for(theme)["gain_colors"]
     frame = result.curve
     xs = frame["parameter_value"].to_numpy()
     gains = frame["gain_usd"].to_numpy(copy=True)
@@ -694,14 +698,16 @@ def viability_chart(result: ViabilityResult, theme: str = DEFAULT_THEME) -> go.F
     ]
     discrete = result.parameter.field == "dna_durability_years"
     for positive, color, name in (
-        (True, technology_color("Azure Blob Archive", theme), "DNA costs less"),
-        (False, technology_color("DNA", theme), "DNA costs more"),
+        (True, gain_colors["positive"], "DNA costs less"),
+        (False, gain_colors["negative"], "DNA costs more"),
     ):
         values = [float(g) if math.isfinite(g) and (g >= 0 if positive else g <= 0) else None for g in gains]
         figure.add_trace(go.Scatter(
             x=xs, y=values, mode="lines", name=name, line={"color": color, "width": 3, "shape": "hv" if discrete else "linear"},
             fill="tozeroy", fillcolor=color + "18", connectgaps=False,
-            hovertext=hover, hovertemplate="%{hovertext}<extra></extra>",
+            # Keep indices aligned with x without sending full tooltips twice.
+            hovertext=[text if value is not None else "" for text, value in zip(hover, values)],
+            hovertemplate="%{hovertext}<extra></extra>",
         ))
     figure.add_hline(y=0, line={"color": palette["axis_title_color"], "width": 1.5})
     low, high = float(xs.min()), float(xs.max())
@@ -761,8 +767,7 @@ def viability_chart(result: ViabilityResult, theme: str = DEFAULT_THEME) -> go.F
         title="DNA cost advantage",
         xaxis_title=f"{result.parameter.label} ({unit})",
         yaxis_title="Present-value gain (USD)" if result.use_present_value else "Lifecycle cost gain (USD)",
-        hovermode="x unified", height=480, legend={"orientation": "h", "x": 0},
-        margin={"l": 12, "r": 12, "t": 60, "b": 100},
+        hovermode="x unified", height=480,
     )
     style_figure(figure, theme)
     figure.update_layout(margin={"b": 140}, legend={"y": -0.25})
@@ -854,7 +859,7 @@ def breakeven_chart(
         )
     figure.add_vline(
         x=current_synthesis_cost,
-        line={"color": palette["figure"]["axis_line"], "width": 1.5, "dash": "dash"},
+        line={"color": palette["figure"]["tick_color"], "width": 1.5, "dash": "dash"},
     )
     figure.add_annotation(
         # Unlike shapes (add_vline above), annotations on a log-typed axis
@@ -888,6 +893,8 @@ def breakeven_chart(
     figure.update_layout(
         title="Synthesis cost needed to break even",
         xaxis_title="DNA synthesis cost (USD/MB)",
+        barcornerradius=4,
+        bargap=0.32,
         margin={"l": 12, "r": 12, "t": 92, "b": 12},
         height=160 + 34 * len(frame),
         showlegend=False,

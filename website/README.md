@@ -22,10 +22,34 @@ python -m streamlit run website/app.py
 ```
 
 Open `http://localhost:8501`. The root `streamlit_app.py` is a compatibility
-launcher. Always run from the root: Streamlit reads `.streamlit/config.toml`
-from the working directory. `website/config.toml` is the identical deployment
-template; a regression test detects drift. The theme, settings and all existing
-cache decorators remain unchanged.
+launcher. Run from the repository root so Streamlit reads
+`.streamlit/config.toml`. A regression test keeps the local theme and
+`website/config.toml` in sync.
+
+### Trying the calculator
+
+1. Open **Inputs** on a phone or use the desktop sidebar. Set the workload
+   and choose the technologies to compare. **Example scenarios** changes the
+   workload while keeping your price edits.
+2. Choose **Edit** beside a technology or the pencil on its cost card to
+   adjust prices and annual declines. The advanced checkbox reveals base
+   years and replacement intervals. You can edit any technology, including
+   **Custom**, before selecting it. **Modified** marks changes from the paper
+   baseline. The sidebar reflects current edits and the cards reflect the
+   last calculation.
+3. Choose **Update charts**. The cards rank total lifecycle costs for the
+   calculated period. A positive discount rate ranks by present value.
+   The cost composition chart always uses undiscounted amounts.
+4. Switch tabs to explore deployment dates and sensitivity. **Copy link**
+   shares the last calculated scenario, including any custom name and prices
+   in the URL. Pending changes stay local until you calculate.
+
+The six tabs keep their charts mounted for local navigation. Changing
+uncertainty or the sensitivity range reruns only the affected Streamlit
+fragment. Plots use a small explicit template, and one browser handler
+exports the current view of each chart. CSV files are built on request.
+
+### Configuration
 
 Prices and provenance are in `assumptions.yaml`; restart after edits. Workload
 presets do not replace edited price assumptions. The app needs no credentials or
@@ -190,9 +214,8 @@ normal website image downloads use the existing browser export path.
 - 502 or disconnected session: check systemd/container logs, local health,
   DNS and the proxy's WebSocket path. Do not disable CORS/XSRF as a workaround.
 - Price edits not reflected: restart the process to reload `assumptions.yaml`.
-- Memory pressure: capture logs and workload details. Phase 1 deliberately leaves
-  caches, resolution, tabs and algorithms as they were; optimization needs
-  separate approval.
+- For memory pressure, capture logs and the workload size, retention period and
+  number of simultaneous sessions. A full calculation prepares every tab.
 
 Windows native startup and browser checks are recorded in
 [the Phase 1 review](../docs/phase1-review.md). Ubuntu/systemd/Caddy and a running

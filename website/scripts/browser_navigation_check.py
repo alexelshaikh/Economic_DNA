@@ -18,14 +18,16 @@ def check(url: str, output: Path, channel: str | None) -> None:
         for index, visitor in enumerate(visitors, start=1):
             expect(visitor.locator('.js-plotly-plot')).to_have_count(8, timeout=30000)
             expect(visitor.locator('[data-testid="stException"]')).to_have_count(0)
-            expect(visitor.locator('[data-testid="stMetricValue"]').first).to_have_text(f"{index} TB")
+            expect(visitor.locator('.archive-size').first).to_have_text(f"{index} TB")
             visitor.close()
         for width, theme in ((1440, "light"), (1440, "dark"), (390, "light"), (320, "dark")):
             page = browser.new_page(viewport={"width": width, "height": 1000}, color_scheme=theme)
             sent, errors = [], []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.on("websocket", lambda ws: ws.on("framesent", lambda payload: sent.append(payload)))
-            page.goto(url + "?theme=" + theme)
+            # The revised sequencing baseline has a positive break-even price.
+            # Use costly sequencing to exercise a negative theoretical crossing.
+            page.goto(url + "?dna_sequencing_cost_per_mb=1&theme=" + theme)
             expect(page.locator(".js-plotly-plot")).to_have_count(8, timeout=30000)
             expect(page.get_by_text("Contact", exact=True)).to_be_attached()
             page.wait_for_timeout(500)
@@ -60,12 +62,12 @@ def check(url: str, output: Path, channel: str | None) -> None:
                     page.wait_for_timeout(80)
                     assert len(sent) == before, "Tab navigation sent a server request"
                     expect(page.locator(".pending-notice")).to_have_text("Recalculate to update charts.")
-                    expect(page.locator("[data-testid=stMetricValue]").first).to_have_text("1 TB")
+                    expect(page.locator(".archive-size").first).to_have_text("1 TB")
             page.get_by_role("tab", name="Lifecycle", exact=True).focus()
             page.keyboard.press("End")
             expect(page.get_by_role("tabpanel")).to_contain_text("About this explorer")
             page.keyboard.press("Home")
-            expect(page.get_by_role("tabpanel")).to_contain_text("Lifecycle comparison")
+            expect(page.get_by_role("tabpanel")).to_contain_text("Cumulative lifecycle cost")
             assert len(sent) == before
             page.evaluate("cancelAnimationFrame(window.navigationFrame)")
             samples = page.evaluate("window.navigationSamples")
@@ -79,8 +81,8 @@ def check(url: str, output: Path, channel: str | None) -> None:
             minimum = page.locator('.st-key-viability_min input')
             maximum = page.locator('.st-key-viability_max input')
             defaults = (minimum.input_value(), maximum.input_value())
-            expect(minimum).to_have_css("color", "rgb(233, 237, 242)" if theme == "dark" else "rgb(32, 38, 45)")
-            expect(page.locator('.st-key-viability_min label p')).to_have_css("color", "rgb(233, 237, 242)" if theme == "dark" else "rgb(32, 38, 45)")
+            expect(minimum).to_have_css("color", "rgb(233, 237, 242)" if theme == "dark" else "rgb(23, 34, 59)")
+            expect(page.locator('.st-key-viability_min label p')).to_have_css("color", "rgb(233, 237, 242)" if theme == "dark" else "rgb(23, 34, 59)")
             expect(page.locator('.st-key-viability_min [data-testid="stTextInputRootElement"]')).to_have_css("background-color", "rgb(30, 33, 38)" if theme == "dark" else "rgb(255, 255, 255)")
             lifecycle = page.locator('.st-key-chart_lifecycle .js-plotly-plot')
             lifecycle.evaluate("e => {window.savedLifecycle = e; window.savedLifecycleData = JSON.stringify(e.data);}")
@@ -95,7 +97,7 @@ def check(url: str, output: Path, channel: str | None) -> None:
             page.locator('.st-key-viability_apply button').click()
             page.wait_for_function("JSON.stringify(document.querySelector('.st-key-chart_viability .js-plotly-plot')?.layout.xaxis.range) === '[-2,-1]'")
             assert page.evaluate("window.savedLifecycle === document.querySelector('.st-key-chart_lifecycle .js-plotly-plot') && window.savedLifecycleData === JSON.stringify(window.savedLifecycle.data)"), "Sensitivity control rebuilt Lifecycle"
-            expect(page.locator("[data-testid=stMetricValue]").first).to_have_text("1 TB")
+            expect(page.locator(".archive-size").first).to_have_text("1 TB")
             minimum.fill("5")
             maximum.fill("1")
             page.locator('.st-key-viability_apply button').click()

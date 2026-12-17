@@ -1,11 +1,24 @@
 import json
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree
 
 from streamlit.delta_generator_singletons import get_dg_singleton_instance
 from streamlit.testing.v1 import AppTest
 
 from economic_dna import PRESET_SCENARIOS, Scenario, find_crossover_years, simulate_start_years
+
+
+def summary_element(app: AppTest, class_name: str) -> ElementTree.Element:
+    """Read the rendered summary, independently of the pending form values."""
+    for element in app.get("html"):
+        body = element.proto.body
+        if f'class="{class_name}"' in body:
+            root = ElementTree.fromstring(f"<body>{body}</body>")
+            node = root.find(f'.//*[@class="{class_name}"]')
+            if node is not None:
+                return node
+    raise AssertionError(f"Missing summary element: {class_name}")
 
 
 class StreamlitAppTests(unittest.TestCase):
@@ -161,16 +174,22 @@ class StreamlitAppTests(unittest.TestCase):
         app.run()
         self.assertEqual(self._form_config(app)["committed"]["archive_unit"], "PB")
         self.assertEqual(self._form_config(app)["committed"]["retrieval"], 0.001)
+        assumptions = next(tab for tab in app.tabs if tab.label == "Assumptions")
+        self.assertIn("0.001%", " ".join(m.value for m in assumptions.markdown))
 
     def test_client_configuration_escapes_user_html(self):
         app = AppTest.from_file(str(self.APP_PATH), default_timeout=20).run()
         name = "</script><script>window.untrusted = true</script>"
+        app.checkbox(key="tech_custom").check()
         app.text_input(key="custom_name").set_value(name)
         self._submit_form(app)
         app.run()
         self.assertEqual(self._form_config(app)["committed"]["custom_name"], name)
         body = next(element.proto.body for element in app.get("html") if "form-controls-marker" in element.proto.body)
         self.assertNotIn(name, body)
+        ranking = summary_element(app, "cost-ranking")
+        self.assertIsNone(ranking.find(".//script"))
+        self.assertIn(name, "".join(ranking.itertext()))
 
     def test_paper_baseline_renders_without_exceptions(self):
         app = AppTest.from_file(str(self.APP_PATH), default_timeout=20).run()
@@ -193,10 +212,19 @@ class StreamlitAppTests(unittest.TestCase):
                 for markdown in app.markdown
             )
         )
-        self.assertTrue(
-            any("Paper / About" in (markdown.value or "") for markdown in app.markdown)
+        link = summary_element(app, "preprint")
+        self.assertEqual(link.get("href"), "https://doi.org/10.48550/arXiv.2608.26342")
+        self.assertIn("Preprint", link.text)
+        ranking = summary_element(app, "cost-ranking")
+        self.assertEqual(
+            ["".join(el.itertext()) for el in ranking.findall('.//*[@class="technology"]')],
+            ["Tape On-premise", "Amazon Deep Archive", "Azure Blob Archive", "DNA"],
         )
-        self.assertEqual(len(app.metric), 4)
+        self.assertEqual(
+            [el.text for el in ranking.findall("li/strong")],
+            ["$8.41", "$110.92", "$225.43", "$15.63B"],
+        )
+        self.assertIn("13.2× lowest", "".join(ranking[1].itertext()))
         self.assertEqual(len(app.get("plotly_chart")), 8)
         download_buttons = app.get("download_button")
         self.assertEqual(len(download_buttons), 8)
@@ -244,8 +272,7 @@ class StreamlitAppTests(unittest.TestCase):
         self._submit_form(app)
         app.run()
         self.assertFalse(app.exception)
-        archive_metric = next(metric for metric in app.metric if metric.label == "Archive")
-        self.assertEqual(archive_metric.value, "2 TB")
+        self.assertEqual(summary_element(app, "archive-size").text, "2 TB")
 
     def test_sidebar_reset_updates_widget_state_before_calculate(self):
         baseline = Scenario()
@@ -255,19 +282,16 @@ class StreamlitAppTests(unittest.TestCase):
         app.number_input(key="archive_value").set_value(2.0)
         self._submit_form(app)
         app.run()
-        archive_metric = next(metric for metric in app.metric if metric.label == "Archive")
-        self.assertEqual(archive_metric.value, "2 TB")
+        self.assertEqual(summary_element(app, "archive-size").text, "2 TB")
 
         self._click_button(app, "sidebar_reset")
         app.run()
         self.assertEqual(app.number_input(key="archive_value").value, baseline.archive_size_tb)
-        archive_metric = next(metric for metric in app.metric if metric.label == "Archive")
-        self.assertEqual(archive_metric.value, "2 TB")
+        self.assertEqual(summary_element(app, "archive-size").text, "2 TB")
 
         self._submit_form(app)
         app.run()
-        archive_metric = next(metric for metric in app.metric if metric.label == "Archive")
-        self.assertEqual(archive_metric.value, "1 TB")
+        self.assertEqual(summary_element(app, "archive-size").text, "1 TB")
 
     def test_global_reset_restores_sidebar_and_model_inputs(self):
         baseline = Scenario()
@@ -285,6 +309,62 @@ class StreamlitAppTests(unittest.TestCase):
             baseline.dna_synthesis_cost_per_mb,
         )
 
+    def test_unit_cost_buttons_target_each_model_in_sidebar_and_ranked_cards(self):
+        app = AppTest.from_file(str(self.APP_PATH), default_timeout=20).run()
+        custom_name = 'Archive "A" & B'
+        models = {
+            "DNA": "dna", "Amazon Deep Archive": "amazon", "Azure Blob Archive": "azure",
+            "Tape On-premise": "tape", custom_name: "custom",
+        }
+        sidebar_html = "".join(
+            element.proto.body for element in app.sidebar.get("html") if 'class="edit-costs"' in element.proto.body
+        )
+        sidebar_buttons = ElementTree.fromstring(f"<body>{sidebar_html}</body>").findall('.//button[@class="edit-costs"]')
+        self.assertCountEqual([button.get("data-model") for button in sidebar_buttons], models.values())
+        self.assertIsNone(summary_element(app, "summary-header").find('.//button[@class="edit-costs"]'))
+
+        app.checkbox(key="tech_custom").check()
+        app.text_input(key="custom_name").set_value(custom_name)
+        self._submit_form(app)
+        app.run()
+        self.assertFalse(app.exception)
+        ranking = summary_element(app, "cost-ranking")
+        names = ["".join(card.find('.//*[@class="technology"]').itertext()) for card in ranking]
+        self.assertCountEqual(names, models)
+        for card, name in zip(ranking, names):
+            with self.subTest(name=name):
+                (button,) = card.findall('.//button[@class="edit-costs"]')
+                self.assertEqual(button.get("data-model"), models[name])
+                self.assertEqual(button.get("aria-label"), f"Edit {name} unit costs")
+                self.assertEqual(button.get("title"), f"Edit {name} unit costs")
+                badges = card.findall('.//span[@class="modified-badge"]')
+                self.assertEqual([badge.text for badge in badges], ["Modified"] if models[name] == "custom" else [])
+
+    def test_modified_badges_follow_calculated_prices_and_model_resets(self):
+        app = AppTest.from_file(str(self.APP_PATH), default_timeout=20).run()
+
+        def modified_models():
+            return [
+                card.find('.//button[@class="edit-costs"]').get("data-model")
+                for card in summary_element(app, "cost-ranking")
+                if card.find('.//span[@class="modified-badge"]') is not None
+            ]
+
+        self.assertEqual(modified_models(), [])
+        app.number_input(key="archive_value").set_value(2.0)
+        app.number_input(key="dna_synthesis_cost").set_value(123.0)
+        app.number_input(key="amazon_storage_per_tb_month").set_value(12.5)
+        self._submit_form(app)
+        app.run()
+        self.assertCountEqual(modified_models(), ["dna", "amazon"])
+
+        self._click_button(app, "reset_dna")
+        app.run()
+        self.assertCountEqual(modified_models(), ["dna", "amazon"])
+        self._submit_form(app)
+        app.run()
+        self.assertEqual(modified_models(), ["amazon"])
+
     def test_custom_storage_can_be_selected_and_named(self):
         app = AppTest.from_file(str(self.APP_PATH), default_timeout=20).run()
         app.checkbox(key="tech_custom").check()
@@ -292,8 +372,43 @@ class StreamlitAppTests(unittest.TestCase):
         self._submit_form(app)
         app.run()
         self.assertFalse(app.exception)
-        lowest_metric = next(metric for metric in app.metric if metric.label.startswith("Lowest:"))
-        self.assertEqual(lowest_metric.label, "Lowest: Test service")
+        ranking = summary_element(app, "cost-ranking")
+        self.assertIn("Test service", "".join(ranking[0].itertext()))
+        self.assertIn("Lowest cost", "".join(ranking[0].itertext()))
+        self.assertIn("$8.41 above lowest", "".join(ranking[1].itertext()))
+
+    def test_summary_handles_zero_cost_ties_without_a_ratio(self):
+        app = AppTest.from_file(str(self.APP_PATH), default_timeout=20)
+        app.query_params.update({
+            "dna_synthesis_cost_per_mb": "0", "dna_sequencing_cost_per_mb": "0",
+            "technologies": "DNA,Tape On-premise,Custom storage",
+        })
+        app.run()
+        self.assertFalse(app.exception)
+        ranking = summary_element(app, "cost-ranking")
+        self.assertEqual(len(ranking), 3)
+        for card in ranking[:2]:
+            self.assertIn("Lowest cost", "".join(card.itertext()))
+        self.assertIn("$8.41 above lowest", "".join(ranking[2].itertext()))
+
+    def test_discount_changes_summary_order_without_dna(self):
+        app = AppTest.from_file(str(self.APP_PATH), default_timeout=20)
+        app.query_params.update({
+            "technologies": "Tape On-premise,Custom storage",
+            "custom_write_cost_per_tb": "8.10",
+        })
+        app.run()
+        # A one-time $8.10 write beats tape at face value but loses at 3%.
+        ranking = summary_element(app, "cost-ranking")
+        self.assertEqual([el.text for el in ranking.findall("li/strong")], ["$8.10", "$8.41"])
+        app.number_input(key="discount").set_value(3.0)
+        app.button(key="calculate_header").click().run()
+        self.assertFalse(app.exception)
+        ranking = summary_element(app, "cost-ranking")
+        self.assertEqual([el.text for el in ranking.findall("li/strong")], ["$7.89", "$8.10"])
+        self.assertIn("Tape On-premise", "".join(ranking[0].itertext()))
+        self.assertNotIn("DNA", "".join(ranking.itertext()))
+        self.assertIn("Present value at 3%", "".join(summary_element(app, "scenario-details").itertext()))
 
     def test_builtin_models_have_separate_editable_assumption_panels(self):
         app = AppTest.from_file(str(self.APP_PATH), default_timeout=20).run()
@@ -386,7 +501,7 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertIn("chart_sensitivity", chart_keys)
         table_html = " ".join(markdown.value or "" for markdown in app.markdown)
         self.assertIn("Break-even synthesis cost", table_html)
-        self.assertIn("Today vs. break-even", table_html)
+        self.assertIn("2026 price vs. break-even", table_html)
         # Corrected sequencing leaves a positive synthesis budget at baseline.
         # Explicit high-sequencing cases separately cover unreachable parity.
         self.assertNotIn("Not reachable", table_html)
@@ -515,6 +630,9 @@ class StreamlitAppTests(unittest.TestCase):
         self._open_tab(app, "Sensitivity")
         self.assertFalse(app.exception)
         self.assertNotIn("chart_viability", {c.key for c in app.get("plotly_chart")})
+        ranking = summary_element(app, "cost-ranking")
+        self.assertEqual(len(ranking), 1)
+        self.assertIn("Only selection", "".join(ranking[0].itertext()))
 
     def test_uncertainty_band_checkbox_is_only_offered_when_dna_is_selected(self):
         app = AppTest.from_file(str(self.APP_PATH), default_timeout=20).run()
@@ -549,14 +667,12 @@ class StreamlitAppTests(unittest.TestCase):
 
         # Fields are populated, but the previous (paper baseline) results are
         # still on screen until Calculate is pressed -- same as Reset.
-        archive_metric = next(metric for metric in app.metric if metric.label == "Archive")
-        self.assertEqual(archive_metric.value, "1 TB")
+        self.assertEqual(summary_element(app, "archive-size").text, "1 TB")
 
         self._submit_form(app)
         app.run()
         self.assertFalse(app.exception)
-        archive_metric = next(metric for metric in app.metric if metric.label == "Archive")
-        self.assertEqual(archive_metric.value, "1K TB")
+        self.assertEqual(summary_element(app, "archive-size").text, "1 PB")
 
     def test_every_preset_button_is_wired_to_a_known_preset(self):
         app = AppTest.from_file(str(self.APP_PATH), default_timeout=20).run()
