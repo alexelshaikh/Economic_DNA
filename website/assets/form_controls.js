@@ -191,6 +191,35 @@
   };
   const click = event => {
     if (disposed) return;
+    // Keep a real URL for copying or opening in a new tab. An ordinary
+    // activation keeps the current calculation and pending form mounted.
+    const noticeLink = event.target.closest('.site-footer a[aria-controls]');
+    const dialog = event.target.closest('dialog.legal-notice');
+    const plainClick = !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
+    if (noticeLink && plainClick) {
+      const notice = doc.getElementById(noticeLink.getAttribute("aria-controls"));
+      if (!notice?.showModal) return;
+      event.preventDefault();
+      notice.showModal();
+      notice.querySelector(".legal-body").scrollTop = 0;
+      notice.querySelector("h2").focus({preventScroll: true});
+      return;
+    }
+    if (dialog) {
+      const language = event.target.closest(".legal-language a");
+      if (language && plainClick) {
+        event.preventDefault();
+        dialog.lang = language.hreflang;
+        dialog.querySelector(".legal-close").setAttribute("aria-label", dialog.lang === "de" ? "Schließen" : "Close");
+        for (const link of dialog.querySelectorAll(".legal-language a")) {
+          link.setAttribute("aria-current", String(link === language));
+        }
+        dialog.querySelector(".legal-body").scrollTop = 0;
+      } else if (event.target.closest(".legal-close") || event.target === dialog) {
+        dialog.close();
+      }
+      return;
+    }
     const submit = event.target.closest("button");
     if (submit?.matches(".dismiss-error")) {
       event.preventDefault();
@@ -280,7 +309,7 @@
     doc.querySelector('[data-testid="stSidebar"][aria-expanded="true"] [data-testid="stSidebarCollapseButton"] button')?.click();
   };
   const keydown = event => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || doc.querySelector("dialog.legal-notice[open]")) return;
     if (editorOpen()) {
       event.preventDefault();
       event.stopPropagation();

@@ -42,12 +42,51 @@ launcher. Run from the repository root so Streamlit reads
    The cost composition chart always uses undiscounted amounts.
 4. Switch tabs to explore deployment dates and sensitivity. **Copy link**
    shares the last calculated scenario, including any custom name and prices
-   in the URL. Pending changes stay local until you calculate.
+   in the URL. A theme change can send pending values to the server, but the
+   charts and shared scenario only change after a successful calculation.
 
 The six tabs keep their charts mounted for local navigation. Changing
 uncertainty or the sensitivity range reruns only the affected Streamlit
 fragment. Plots use a small explicit template, and one browser handler
 exports the current view of each chart. CSV files are built on request.
+
+### Legal notices and privacy
+
+The footer opens the Impressum and Privacy Policy in place. Direct links
+work independently of the calculator, including before a calculation.
+
+| Notice | English | Deutsch |
+|---|---|---|
+| Impressum | [Legal notice](http://127.0.0.1:8501/?notice=impressum) | [Impressum](http://127.0.0.1:8501/?notice=impressum&lang=de) |
+| Privacy | [Privacy Policy](http://127.0.0.1:8501/?notice=privacy) | [Datenschutzerklärung](http://127.0.0.1:8501/?notice=privacy&lang=de) |
+
+Both notices use the operator's [published contact details](https://el-shaikh.com/legal-notice.html)
+in `_legal_notice` in `app.py`. These details, including the postal address,
+will be public in any published source. Update both languages in
+[`assets/impressum.html`](assets/impressum.html) and
+[`assets/privacy.html`](assets/privacy.html) if the operator or site changes.
+The [portfolio privacy notice](https://el-shaikh.com/privacy.html) describes
+the same mailbox but a different website and contact form.
+
+When reviewing the notice for a deployment, check the following.
+
+- The calculator puts submitted scenario fields, including unselected Custom
+  inputs, in the URL. Avoid logging full query strings. The sample Caddy
+  configuration does not enable HTTP access logging. Confirm retention in
+  the active proxy, system journal, backups and hosting contract. Shared
+  web hosting log periods may differ from those for a self-managed VPS.
+- Confirm the [STRATO data processing agreement](https://www.strato.de/agb/avv/),
+  subprocessors, processing locations and any applicable transfer safeguards.
+  Review the legitimate interests and the retention criteria for each purpose
+  under [GDPR Articles 6, 13 and 21](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng).
+- Streamlit's first-party security cookie, local interface storage, and
+  device settings are described in the notice. With each Streamlit update,
+  recheck browser storage and network traffic. Review strict necessity under
+  [§ 25 TDDDG](https://www.gesetze-im-internet.de/ttdsg/__25.html) before
+  adding or changing device access. Usage reporting is off in both configs.
+- The default reconnection window is 120 seconds. Scenario cache entries
+  expire after 600 seconds. Expiration prevents reuse, while removal from
+  memory can occur later. Keep the notice in sync with any overrides.
 
 ### Configuration
 

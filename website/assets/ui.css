@@ -372,7 +372,98 @@ body:has([data-testid="stExpandSidebarButton"]) .st-key-topbar { padding-left: 8
 .stApp .contract-table td { color: var(--ink); }
 .contract-table tr:hover { background: var(--subtle); }
 .stApp .contract-table tr:last-child td { border: 0; }
-.model-note { color: var(--muted); font-size: .84rem; }
+
+/* The footer belongs to the calculator, outside the individual chart tabs. */
+.site-footer {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: .1rem 1.5rem; border-top: 1px solid var(--line); padding: .8rem 0 .4rem;
+    color: var(--muted); font-size: .85rem;
+}
+.site-footer nav, .footer-credit, .site-footer a { display: flex; align-items: center; }
+.site-footer nav { gap: 1.35rem; flex-wrap: wrap; }
+.footer-credit { gap: .65rem; }
+.footer-credit span::before { content: "·"; margin-right: .65rem; }
+.stApp .site-footer a {
+    min-height: 2.5rem; text-decoration: none; font-weight: 550; gap: .25rem;
+    color: var(--label); white-space: nowrap;
+}
+.stApp :is(.site-footer a, .legal-back):hover { color: var(--accent); text-decoration: underline; text-underline-offset: .25rem; }
+.site-footer .line-icon { width: .9rem; height: .9rem; }
+.stApp .site-footer .model-note { flex-basis: 100%; color: var(--muted); font-size: .8rem; margin: 0; line-height: 1.55; }
+@container (max-width: 680px) {
+    .site-footer { flex-direction: column; align-items: start; font-size: .82rem; gap: .2rem; }
+    .site-footer nav { gap: 1.15rem; }
+    .site-footer nav a { min-height: 44px; }
+    .footer-credit { flex-wrap: wrap; gap: 0 .45rem; }
+    .footer-credit span::before { margin-right: .45rem; }
+}
+
+/* Both the modal and the direct notice URL use the same local content. */
+.legal-notice {
+    color: var(--label); background: var(--surface); padding: 0; border-radius: 18px;
+    border: 1px solid var(--line); box-shadow: var(--shadow);
+    --notice-padding: clamp(1.05rem, 3.5vw, 2rem);
+}
+.legal-notice[lang="en"] [lang="de"], .legal-notice[lang="de"] [lang="en"] { display: none; }
+dialog.legal-notice {
+    position: fixed; inset: 0; margin: auto; overflow: hidden;
+    width: min(44rem, 100vw - 1.5rem); max-width: none; max-height: min(86dvh, 52rem);
+    box-shadow: 0 24px 80px #09133238;
+}
+dialog#notice-impressum { width: min(34rem, 100vw - 1.5rem); }
+dialog.legal-notice[open] { display: flex; flex-direction: column; }
+dialog.legal-notice::backdrop { background: rgb(10 17 42 / 45%); backdrop-filter: blur(3px); }
+body:has(.legal-notice[open]) [data-testid="stMain"] { overflow: hidden; }
+.legal-head {
+    display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; padding: 1rem var(--notice-padding);
+    border-bottom: 1px solid var(--line);
+}
+.stApp .legal-head h2 {
+    flex: 1; padding: 0; margin: 0; outline: none; font-size: 1.35rem;
+    line-height: 1.3; overflow-wrap: anywhere;
+}
+.legal-language {
+    display: flex; background: var(--subtle); padding: 3px; border: 1px solid var(--line); border-radius: .65rem;
+}
+.legal-language a, .legal-close { display: grid; place-items: center; }
+.stApp .legal-language a {
+    color: var(--muted); font-weight: 600; font-size: .8rem; text-decoration: none;
+    width: 2.45rem; height: 2rem; border-radius: .45rem;
+}
+.stApp .legal-language a[aria-current="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow); }
+.legal-close { width: 2.65rem; height: 2.65rem; color: var(--muted); padding: 0; border: 0; background: transparent; cursor: pointer; }
+.stApp .legal-close:hover, .stApp .legal-language a:hover { background: var(--accent-soft); color: var(--accent); }
+.legal-body { padding: 1.4rem var(--notice-padding) var(--notice-padding); overflow-wrap: anywhere; }
+dialog .legal-body { overflow-y: auto; overscroll-behavior: contain; }
+.legal-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.stApp .legal-body :is(p, address) {
+    margin: 0; font-size: .95rem; line-height: 1.65; font-style: normal; color: var(--label);
+}
+.stApp .legal-body p + p { margin-top: .65rem; }
+.stApp .legal-body h3 { font-size: 1.04rem; line-height: 1.4; margin: 1.4rem 0 .45rem; padding: 0; }
+.stApp .legal-body .legal-date { color: var(--muted); font-size: .84rem; margin: 0 0 .9rem; }
+.stApp .legal-body .legal-address {
+    margin: .85rem 0 1.1rem; padding: .9rem 1.15rem; border: 1px solid var(--line);
+    background: var(--subtle); border-radius: .75rem;
+}
+.legal-body strong { color: var(--ink); }
+.legal-body a { text-underline-offset: .16em; }
+.legal-body code { font-size: .92em; color: var(--ink); background: var(--subtle); }
+.legal-highlight { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 1rem 1.15rem; border-radius: 0 .65rem .65rem 0; }
+.stApp .legal-highlight h3 { margin-top: 0; }
+.legal-body section.legal-highlight { margin-top: 1.5rem; }
+.legal-page { margin: auto; max-width: 44rem; }
+.legal-back { display: inline-block; margin-bottom: 1rem; font-size: .95rem; font-weight: 550; text-decoration: none; }
+body:has(.legal-page) .block-container { padding-top: 2rem; }
+@media (max-width: 520px) {
+    dialog.legal-notice { max-height: 92dvh; }
+    .legal-head { padding-block: .65rem; gap: .3rem; }
+    .stApp .legal-head h2 { font-size: 1.12rem; }
+    .stApp .legal-notice[lang="de"]#notice-privacy h2 { flex-basis: 100%; order: 1; padding: .25rem 0; }
+    .legal-language { margin-right: auto; }
+    .stApp .legal-language a, .legal-close { width: 44px; height: 44px; }
+    .legal-body { padding-block: 1.1rem; }
+}
 
 @container (min-width: 760px) {
     [data-testid="stVerticalBlock"]:has(> .st-key-show_uncertainty_band) { position: relative; }

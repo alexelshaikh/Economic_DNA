@@ -43,6 +43,31 @@ class StreamlitAppTests(unittest.TestCase):
         body = next(element.proto.body for element in app.get("html") if "form-controls-marker" in element.proto.body)
         return json.JSONDecoder().raw_decode(body.split("const config = ", 1)[1])[0]
 
+    def test_notice_links_do_not_copy_the_scenario_and_work_without_a_calculation(self):
+        app = AppTest.from_file(str(self.APP_PATH), default_timeout=20)
+        app.query_params["custom_storage_name"] = "Example private label"
+        app.run()
+        self.assertFalse(app.exception)
+        footer = summary_element(app, "site-footer")
+        links = {a.text: a.get("href") for a in footer.findall('.//a[@aria-haspopup="dialog"]')}
+        self.assertEqual(links, {"Impressum": "?notice=impressum", "Privacy Policy": "?notice=privacy"})
+        self.assertIn("Model v", footer.find("p").text)
+        for kind in ("impressum", "privacy"):
+            with self.subTest(kind=kind):
+                direct = AppTest.from_file(str(self.APP_PATH), default_timeout=20)
+                direct.query_params.update({"notice": kind, "lang": "de", "archive_size_tb": "invalid"})
+                direct.run()
+                self.assertFalse(direct.exception)
+                self.assertFalse(direct.get("plotly_chart"))
+                notice = summary_element(direct, "legal-notice")
+                self.assertEqual(notice.tag, "article")
+                self.assertEqual(notice.get("lang"), "de")
+                self.assertEqual(notice.get("id"), f"notice-{kind}")
+                self.assertIsNotNone(notice.find('.//address/a[@href="mailto:alex@el-shaikh.com"]'))
+                self.assertIn("dna-economics.el-shaikh.com", "".join(notice.itertext()))
+                if kind == "privacy":
+                    self.assertIn("_streamlit_xsrf", "".join(notice.itertext()))
+
     def test_pending_state_accounts_for_display_precision(self):
         app = AppTest.from_file(str(self.APP_PATH), default_timeout=20).run()
         config = self._form_config(app)

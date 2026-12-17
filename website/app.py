@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+from datetime import date
 import html
 import json
 import math
@@ -63,17 +64,17 @@ def _scenario_container(key: str):
     container._form_data = _FormData("scenario_form")
     return container
 
-@st.cache_data(show_spinner=False, max_entries=1)
-def _stylesheet(modified_ns: int) -> str:
-    return (Path(__file__).parent / "assets" / "ui.css").read_text(encoding="utf-8")
+@st.cache_data(show_spinner=False, max_entries=8)
+def _asset_text(path: Path, modified_ns: int) -> str:
+    return path.read_text(encoding="utf-8")
 
 
-@st.cache_data(show_spinner=False, max_entries=1)
-def _form_script(modified_ns: int) -> str:
-    return (Path(__file__).parent / "assets" / "form_controls.js").read_text(encoding="utf-8")
+def _asset(filename: str) -> str:
+    path = Path(__file__).parent / "assets" / filename
+    return _asset_text(path, path.stat().st_mtime_ns)
 
 
-st.html(f"<style>{_stylesheet((Path(__file__).parent / 'assets' / 'ui.css').stat().st_mtime_ns)}</style>")
+st.html(f"<style>{_asset('ui.css')}</style>")
 
 # Theme: an explicit choice (URL parameter or the sidebar toggle) wins; on a
 # first visit Python starts from light and the component below redirects to
@@ -506,6 +507,85 @@ def _icon(name: str) -> str:
     return f'<span aria-hidden="true" class="line-icon" style="mask-image:url(data:image/svg+xml;base64,{encoded})"></span>'
 
 
+_NOTICE_TITLES = {
+    "impressum": ("Impressum", "Impressum"),
+    "privacy": ("Privacy Policy", "Datenschutzerklärung"),
+}
+
+
+def _legal_notice(kind: str, *, standalone: bool = False) -> str:
+    """Render the same notice in a local dialog or at its own shareable URL."""
+    title_en, title_de = _NOTICE_TITLES[kind]
+    lang = "de" if standalone and st.query_params.get("lang") == "de" else "en"
+    tag = "article" if standalone else "dialog"
+    languages = "".join(
+        f'<a href="?notice={kind}&amp;lang={code}" hreflang="{code}" aria-label="{label}" '
+        f'aria-current="{str(code == lang).lower()}">{code.upper()}</a>'
+        for code, label in (("en", "English"), ("de", "Deutsch"))
+    )
+    close = "" if standalone else (
+        f'<button type="button" class="legal-close" aria-label="Close">{_icon("close")}</button>'
+    )
+    # Keep one contact block for the legal notice and the GDPR controller.
+    address = """
+        <address class="legal-address">
+            <strong>Dr. Alex El-Shaikh</strong><br/>
+            Leipziger Straße 79a<br/>
+            60487 Frankfurt am Main, <span lang="en">Germany</span><span lang="de">Deutschland</span><br/>
+            <a href="mailto:alex@el-shaikh.com">alex@el-shaikh.com</a>
+        </address>
+    """
+    body = _asset(f"{kind}.html").replace("{{address}}", address)
+    return f"""
+        <{tag} class="legal-notice" id="notice-{kind}" lang="{lang}" aria-labelledby="title-{kind}">
+            <div class="legal-head">
+                <h2 id="title-{kind}" tabindex="-1">
+                    <span lang="en">{title_en}</span><span lang="de">{title_de}</span>
+                </h2>
+                <nav class="legal-language" aria-label="Language / Sprache">{languages}</nav>
+                {close}
+            </div>
+            <div class="legal-body" tabindex="0">{body}</div>
+        </{tag}>
+    """
+
+
+def _render_footer(version: str = "") -> None:
+    note = (
+        f'<p class="model-note">Model v{html.escape(version)} · Scenario estimates in USD. '
+        'Future prices depend on the assumed decline rates.</p>' if version else ""
+    )
+    links = "".join(
+        f'<a href="?notice={kind}" aria-haspopup="dialog" aria-controls="notice-{kind}" '
+        f'rel="noreferrer">{titles[0]}</a>'
+        for kind, titles in _NOTICE_TITLES.items()
+    )
+    st.html(f"""
+        <footer class="site-footer">
+            <div class="footer-credit">
+                <a href="https://el-shaikh.com/" target="_blank" rel="noopener noreferrer">© {date.today().year} Dr. Alex El-Shaikh</a>
+                <span>Research project</span>
+            </div>
+            <nav aria-label="Project and legal information">
+                {links}
+                <a href="https://github.com/alexelshaikh/Economic_DNA" target="_blank" rel="noopener noreferrer">GitHub {_icon("external")}</a>
+            </nav>
+            {note}
+        </footer>
+        {''.join(_legal_notice(kind) for kind in _NOTICE_TITLES)}
+    """)
+
+
+# Direct links must work without a valid scenario or a successful calculation.
+notice = st.query_params.get("notice")
+if notice in _NOTICE_TITLES:
+    st.html(
+        '<div class="legal-page"><a class="legal-back" href="?">← DNA Storage Cost Explorer</a>'
+        + _legal_notice(notice, standalone=True) + '</div>'
+    )
+    st.stop()
+
+
 def _relative_cost(cost: float, minimum: float, count: int) -> str:
     if count == 1:
         return "Only selection"
@@ -683,17 +763,17 @@ def _cached_projection(scenario: Scenario, final_year: int) -> pd.DataFrame:
     return simulate_start_years(scenario, final_year)
 
 
-@st.cache_data(show_spinner=False, max_entries=32)
+@st.cache_data(show_spinner=False, max_entries=32, ttl=600)
 def _cached_dna_costs(scenario: Scenario, final_year: int) -> pd.DataFrame:
     return simulate_dna_unit_costs(scenario, final_year)
 
 
-@st.cache_data(show_spinner=False, max_entries=32)
+@st.cache_data(show_spinner=False, max_entries=32, ttl=600)
 def _cached_uncertainty_band(scenario: Scenario, use_present_value: bool) -> pd.DataFrame:
     return simulate_dna_uncertainty_band(scenario, use_present_value)
 
 
-@st.cache_data(show_spinner=False, max_entries=32)
+@st.cache_data(show_spinner=False, max_entries=32, ttl=600)
 def _cached_sensitivity(scenario: Scenario, use_present_value: bool) -> pd.DataFrame:
     return dna_cost_sensitivity(scenario, use_present_value)
 
@@ -703,7 +783,7 @@ def _cached_viability(scenario: Scenario, field: str, comparison: str, use_prese
     return dna_cost_advantage(scenario, field, comparison, use_present_value, focus=focus, x_range=x_range)
 
 
-@st.cache_data(show_spinner=False, max_entries=32)
+@st.cache_data(show_spinner=False, max_entries=32, ttl=600)
 def _cached_breakeven(scenario: Scenario, use_present_value: bool) -> pd.DataFrame:
     return find_breakeven_synthesis_cost(scenario, use_present_value)
 
@@ -781,8 +861,7 @@ def _bind_form_controls(committed: dict, *, close_editors: bool) -> None:
         "actions": actions, "exports": exports,
         "closeEditors": close_editors, "submission": st.session_state.get("submission", 0),
     })
-    script_path = Path(__file__).parent / "assets" / "form_controls.js"
-    script = _form_script(script_path.stat().st_mtime_ns)
+    script = _asset("form_controls.js")
     # Escape user-entered names before embedding JSON, so they remain data,
     # never executable HTML. Native st.html keeps handlers in the page realm.
     config = config.replace("<", r"\u003c")
@@ -809,7 +888,7 @@ with st.container(key="topbar", horizontal=True, vertical_alignment="center"):
     st.title("DNA Storage Cost Explorer", anchor=False)
     st.html(
         '<a class="preprint" href="https://doi.org/10.48550/arXiv.2608.26342" '
-        f'target="_blank" rel="noopener">Preprint {_icon("external")}</a>'
+        f'target="_blank" rel="noopener noreferrer">Preprint {_icon("external")}</a>'
         '<span class="copy-status" role="status"></span>'
     )
     st.button("Copy link", key="copy_scenario_link", icon=":material/link:",
@@ -1205,6 +1284,7 @@ with _scenario_container("cost-panel"):
             value=widget_defaults["custom_name"],
             help="Name used for the custom technology in charts, tables, and downloads.",
         )
+        st.caption("Calculating puts this name and your prices in the URL. Avoid personal or confidential details.")
         with st.container(key="advanced-custom_base_year"):
             custom_base_year = _scenario_number_input(
                 "Price base year", min_value=2000, max_value=2500,
@@ -1305,9 +1385,11 @@ try:
     scenario = _scenario_from_widgets(committed_widgets)
 except ValueError as error:
     st.error(str(error))
+    _render_footer()
     st.stop()
 if not scenario.technologies:
     st.error("Select at least one storage technology.")
+    _render_footer()
     st.stop()
 projection_end = int(committed_widgets["projection_end"])
 log_scale = bool(committed_widgets["log_scale"])
@@ -1862,8 +1944,4 @@ def _render_analysis() -> None:
 
 
 _render_analysis()
-
-st.html(
-    f'<footer class="model-note">Model v{result.metadata["model_version"]} · '
-    'Scenario estimates in USD. Future prices depend on the assumed decline rates.</footer>'
-)
+_render_footer(str(result.metadata["model_version"]))

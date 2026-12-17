@@ -7,6 +7,43 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
+def check_notices(page, sent, output, width, theme):
+    """Reading a notice should preserve unsaved edits, the URL and the active charts."""
+    footer = page.locator("footer.site-footer")
+    footer.scroll_into_view_if_needed()
+    assert footer.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+    before = len(sent)
+    scenario = page.url
+    for kind, title in (("impressum", "Impressum"), ("privacy", "Privacy Policy")):
+        link = footer.get_by_role("link", name=title, exact=True)
+        expect(link).to_have_attribute("href", f"?notice={kind}")
+        link.focus()
+        page.keyboard.press("Enter")
+        notice = page.get_by_role("dialog", name=title, exact=True)
+        expect(notice).to_be_visible()
+        dialog = page.locator("dialog.legal-notice[open]")
+        expect(dialog.locator(".legal-address")).to_be_visible()
+        dialog.get_by_role("link", name="Deutsch").click()
+        expect(dialog).to_have_attribute("lang", "de")
+        expect(dialog.locator("h2")).to_have_accessible_name("Datenschutzerklärung" if kind == "privacy" else title)
+        assert dialog.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+        body = dialog.locator(".legal-body")
+        assert body.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+        if kind == "privacy":
+            page.screenshot(path=str(output / f"privacy-{width}-{theme}.png"))
+            dialog.get_by_text("Ihr Widerspruchsrecht", exact=True).scroll_into_view_if_needed()
+            expect(dialog.get_by_text("Ihr Widerspruchsrecht", exact=True)).to_be_in_viewport()
+            dialog.get_by_role("link", name="English").click()
+            expect(dialog.get_by_text("What goes into a link?", exact=True)).to_be_in_viewport()
+            page.keyboard.press("Escape")
+        else:
+            dialog.get_by_role("button", name="Schließen").click()
+        expect(link).to_be_focused()
+        assert page.url == scenario and len(sent) == before, "A notice submitted or replaced the scenario"
+    expect(page.get_by_label("Archive size", exact=True)).to_have_value("2")
+    expect(page.locator(".pending-notice")).to_have_text("Recalculate to update charts.")
+
+
 def check(url: str, output: Path, channel: str | None) -> None:
     output.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
@@ -36,6 +73,7 @@ def check(url: str, output: Path, channel: str | None) -> None:
             page.get_by_label("Archive size", exact=True).fill("2")
             if width <= 640:
                 page.get_by_role("button", name="Close inputs", exact=True).click()
+            check_notices(page, sent, output, width, theme)
             tabs = page.get_by_role("tablist")
             tabs.evaluate("e => e.scrollIntoView({block: 'start'})")
             page.locator('[data-testid="stMain"]').evaluate("e => e.scrollBy(0, -80)")
